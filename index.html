@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Lectern</title>
+    <meta
+      name="description"
+      content="Turn a PDF or Word file into a tablet teleprompter. Set the time; the script scrolls from top to bottom."
+    />
+    <meta name="theme-color" content="#0c0c0e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Lectern" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <div id="setup" class="screen on">
+      <header class="bar">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M6 26.5h20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M8.2 26.5 13 10.5h6l4.8 16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M12.2 10.5V6.8h7.6v3.7" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M13.6 16.5h4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+          </svg>
+          <div>
+            <p class="title">Lectern</p>
+            <p class="kicker">Tablet cue</p>
+          </div>
+        </div>
+        <button class="btn sm" id="installBtn" type="button">Install</button>
+      </header>
+      <main class="setup">
+        <section class="card" style="display:flex;flex-direction:column;min-height:16rem;">
+          <input id="file" type="file" accept=".pdf,.doc,.docx,.txt,.rtf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden />
+          <label id="drop" class="drop" for="file">
+            <span class="subtle" id="dropKicker">PDF · DOC · DOCX</span>
+            <h1 id="dropTitle">Drop a document</h1>
+            <p class="muted" id="dropHelp">Tap to open files on this tablet. PDF, Word (.doc / .docx), or text.</p>
+          </label>
+          <div id="loaded" class="hidden">
+            <div class="grow">
+              <div>
+                <p class="subtle" id="kindLabel">Document</p>
+                <p id="fileName" style="margin:0.3rem 0 0;font-weight:500;"></p>
+              </div>
+              <div>
+                <button class="btn sm" id="replaceBtn" type="button">Replace</button>
+                <button class="btn sm ghost" id="clearBtn" type="button">Clear</button>
+              </div>
+            </div>
+            <p class="preview" id="preview"></p>
+          </div>
+        </section>
+        <aside>
+          <section class="card">
+            <p class="subtle">Duration</p>
+            <p class="muted" style="margin:0.3rem 0 0;font-size:0.9rem;">Scrolls first line to last in this time.</p>
+            <p class="clock" id="clock">2:00</p>
+            <div class="stepper">
+              <button class="btn" data-dur="-15" type="button">- 15s</button>
+              <button class="btn" data-dur="15" type="button">+ 15s</button>
+              <button class="btn" data-dur="-60" type="button">- 1m</button>
+              <button class="btn" data-dur="60" type="button">+ 1m</button>
+            </div>
+            <div class="presets" id="presets"></div>
+            <p class="muted" id="stats" style="margin:0.8rem 0 0;font-size:0.9rem;">Word count appears after a file is loaded.</p>
+          </section>
+          <section class="card" style="margin-top:0.75rem;">
+            <div class="grow">
+              <p class="subtle">Type size</p>
+              <p id="fontLabel" style="margin:0;font-family:var(--display);font-size:1.1rem;">44 px</p>
+            </div>
+            <div class="grow" style="margin-top:0.75rem;">
+              <button class="btn icon" id="fontMinus" type="button" aria-label="Smaller type">-</button>
+              <div class="sizebar"><span id="fontBar"></span></div>
+              <button class="btn icon" id="fontPlus" type="button" aria-label="Larger type">+</button>
+            </div>
+            <div class="grow" style="margin-top:1rem;">
+              <span>Three-count before scroll</span>
+              <button class="switch on" id="countSwitch" type="button" role="switch" aria-checked="true"><i></i></button>
+            </div>
+          </section>
+          <p class="error hidden" id="error" role="alert"></p>
+        </aside>
+      </main>
+      <div id="pasteBox" class="hidden" style="padding:0 1.5rem 0.5rem;">
+        <div class="card">
+          <label for="paste">Paste a script if the file is elsewhere</label>
+          <textarea id="paste" placeholder="Paste here..."></textarea>
+          <div style="display:flex;justify-content:flex-end;margin-top:0.6rem;">
+            <button class="btn primary" id="usePaste" type="button" style="height:3.25rem;width:auto;">Use this text</button>
+          </div>
+        </div>
+      </div>
+      <div class="footer">
+        <button class="btn primary" id="startBtn" type="button">Start cue</button>
+        <div class="row2">
+          <button class="btn" id="sampleBtn" type="button">Try a sample</button>
+          <button class="btn" id="pasteBtn" type="button">Paste text</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="reader" class="screen">
+      <div class="cue">
+        <div class="cue-chrome" id="cueChrome">
+          <button class="btn sm" id="backBtn" type="button">Back</button>
+          <span class="muted" id="remain">2:00</span>
+          <span class="muted" id="fileChip"></span>
+        </div>
+        <div class="hairline"></div>
+        <div class="scroller" id="scroller">
+          <div class="script" id="script"></div>
+        </div>
+        <div class="count hidden" id="count">3</div>
+        <div class="cue-dock" id="cueDock">
+          <button class="btn icon" id="restartBtn" type="button" aria-label="Restart">R</button>
+          <button class="btn icon primary" id="playBtn" type="button" aria-label="Play">Play</button>
+          <button class="btn icon" id="smallerBtn" type="button" aria-label="Smaller">A-</button>
+          <button class="btn icon" id="largerBtn" type="button" aria-label="Larger">A+</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="installSheet" class="sheet hidden">
+      <div class="panel">
+        <div class="grow">
+          <div>
+            <p class="title" style="font-style:normal;">Install on this tablet</p>
+            <p class="muted" style="margin:0.3rem 0 0;">Chrome on Android - about ten seconds.</p>
+          </div>
+          <button class="btn ghost sm" id="closeSheet" type="button" aria-label="Close">X</button>
+        </div>
+        <ol>
+          <li>Open Lectern in Chrome - not a social in-app browser.</li>
+          <li>Tap the three-dot menu in the top-right corner.</li>
+          <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+          <li>Confirm. Lectern lands on the home screen and opens full-screen.</li>
+        </ol>
+        <button class="btn primary" id="gotIt" type="button" style="width:100%;margin-top:0.5rem;">Got it</button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
