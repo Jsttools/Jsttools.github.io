@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Lectern Tablet-Prompter</title>
     <meta name="description" content="Lectern Tablet-Prompter. Turn a PDF or Word file into a scrolling cue on a tablet." />
-    <meta name="theme-color" content="#0c0c0e" />
+    <meta name="theme-color" content="#14110e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,6 +19,7 @@
   <body>
     <div id="splash" class="splash">
       <p class="splash-name">Lectern Tablet-Prompter</p>
+      <span class="splash-rule" aria-hidden="true"></span>
       <p class="splash-by">by JS</p>
     </div>
     <div id="setup" class="screen on">
@@ -147,13 +148,13 @@
         </div>
         <div class="count hidden" id="count">3</div>
         <div class="cue-dock" id="cueDock">
-          <button class="btn icon" id="restartBtn" type="button" aria-label="Restart">R</button>
-          <button class="btn sm" id="slowerBtn" type="button">Slower</button>
+          <button class="dock-btn" id="restartBtn" type="button">Restart</button>
+          <button class="dock-btn" id="slowerBtn" type="button">Slower</button>
           <span class="pace" id="paceLabel">150 wpm</span>
-          <button class="btn sm" id="fasterBtn" type="button">Faster</button>
-          <button class="btn icon primary" id="playBtn" type="button" aria-label="Play">Play</button>
-          <button class="btn icon" id="smallerBtn" type="button" aria-label="Smaller">A-</button>
-          <button class="btn icon" id="largerBtn" type="button" aria-label="Larger">A+</button>
+          <button class="dock-btn" id="fasterBtn" type="button">Faster</button>
+          <button class="dock-btn" id="playBtn" type="button">Play</button>
+          <button class="dock-btn type" id="smallerBtn" type="button" aria-label="Smaller type">A−</button>
+          <button class="dock-btn type" id="largerBtn" type="button" aria-label="Larger type">A+</button>
         </div>
       </div>
     </div>

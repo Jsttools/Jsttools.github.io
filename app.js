@@ -34,7 +34,7 @@ if (splash) {
     setTimeout(() => splash.remove(), 450);
   };
   splash.addEventListener('pointerdown', hideSplash);
-  setTimeout(hideSplash, 1800);
+  setTimeout(hideSplash, 2600);
 }
 const band = Function('a', 'b', 'return a \u0026\u0026 b');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
@@ -498,6 +498,7 @@ function tick(now) {
   if (state.progress >= 1) {
     state.play = 'done';
     setText($('playBtn'), 'Play');
+    setQuiet(false);
     return;
   }
   raf = requestAnimationFrame(tick);
@@ -516,7 +517,8 @@ function play() {
     pauseBegan = null;
   }
   state.play = 'playing';
-  setText($('playBtn'), '||');
+  setText($('playBtn'), 'Pause');
+  setQuiet(true);
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(tick);
 }
@@ -526,6 +528,7 @@ function pause() {
   state.play = 'paused';
   pauseBegan = performance.now();
   setText($('playBtn'), 'Play');
+  setQuiet(false);
   cancelAnimationFrame(raf);
 }
 
@@ -553,6 +556,11 @@ function stepRate(dir) {
   if (durationMs) applyProgress(p);
 }
 
+function setQuiet(on) {
+  const cue = document.querySelector('#reader .cue');
+  if (cue) cue.classList.toggle('quiet', on);
+}
+
 function stopCountdown() {
   if (countTimer) {
     clearInterval(countTimer);
@@ -569,6 +577,7 @@ function startCue() {
   }
   stopCountdown();
   show('reader');
+  setQuiet(false);
   $('fileChip').textContent = state.fileName;
   rateIndex = RATES.indexOf(1);
   paintPace();
@@ -809,7 +818,11 @@ function endDrag(e) {
   const moved = drag.moved;
   drag = null;
   scroller.classList.remove('dragging');
-  if (!moved) return;
+  if (!moved) {
+    const cue = scroller.closest('.cue');
+    if (cue) cue.classList.toggle('quiet');
+    return;
+  }
   if (resume) {
     state.play = 'playing';
     retarget(state.progress);
@@ -822,8 +835,6 @@ function endDrag(e) {
 }
 scroller.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  const max = maxScroll();
-  if (max <= 0) return;
   drag = {
     id: e.pointerId,
     y: e.clientY,
