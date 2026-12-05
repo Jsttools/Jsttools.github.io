@@ -122,6 +122,17 @@ textarea {
   border-radius: 12px; padding: 0.9rem; font-family: var(--display); font-size: 1rem; box-shadow: var(--shadow);
 }
 .switch { width: 3rem; height: 1.75rem; border-radius: 999px; border: 0; background: var(--surface-2); position: relative; }
+.logo-btn {
+  width: 1.75rem; height: 1.75rem; padding: 0; border: 0; background: transparent;
+  color: var(--fg); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.logo-btn .mark { width: 1.75rem; height: 1.75rem; }
+.info {
+  position: fixed; inset: 0; z-index: 30; background: var(--bg);
+  display: flex; flex-direction: column; overflow: auto;
+}
+.info-body { padding: 0.5rem 1.5rem max(1.5rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.75rem; max-width: 36rem; }
+.info a { color: var(--fg); }
 .switch.on { background: var(--accent); }
 .switch i { position: absolute; top: 2px; left: 2px; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--muted); transition: transform 150ms; }
 .switch.on i { transform: translateX(1.25rem); background: var(--accent-fg); }

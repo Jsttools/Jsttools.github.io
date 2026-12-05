@@ -525,6 +525,10 @@ document.querySelectorAll('.wall-switch').forEach((sw) => {
     paintWall();
   });
 });
+document.querySelectorAll('.logo-btn').forEach((btn) => {
+  btn.addEventListener('click', () => $('infoPage').classList.remove('hidden'));
+});
+$('closeInfo').addEventListener('click', () => $('infoPage').classList.add('hidden'));
 paintWall();
 setInterval(paintWall, 1000);
 
@@ -555,6 +559,10 @@ document.addEventListener('pointerdown', holdWake);
 holdWake();
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('infoPage').classList.contains('hidden')) {
+    $('infoPage').classList.add('hidden');
+    return;
+  }
   if (band(e.code === 'Space', $('reader').classList.contains('on'))) {
     e.preventDefault();
     if (state.play === 'playing') pause();
