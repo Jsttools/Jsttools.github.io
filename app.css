@@ -85,8 +85,13 @@ h1 { font-family: var(--display); font-weight: 500; font-size: 2rem; margin: 0.7
   padding: max(0.6rem, env(safe-area-inset-top)) 1rem 0; z-index: 2;
 }
 .cue-dock {
-  position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 0.6rem;
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center;
+  flex-wrap: wrap; gap: 0.6rem;
   padding: 0 1rem max(1rem, env(safe-area-inset-bottom)); z-index: 2;
+}
+.pace {
+  min-width: 3.4rem; height: 3.5rem; display: inline-flex; align-items: center; justify-content: center;
+  font-variant-numeric: tabular-nums; color: var(--fg); font-weight: 500;
 }
 .count {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
