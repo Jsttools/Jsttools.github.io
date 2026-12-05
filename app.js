@@ -26,6 +26,16 @@ const state = {
 let rateIndex = 2;
 
 const $ = (id) => document.getElementById(id);
+const splash = $('splash');
+if (splash) {
+  const hideSplash = () => {
+    if (splash.classList.contains('out')) return;
+    splash.classList.add('out');
+    setTimeout(() => splash.remove(), 450);
+  };
+  splash.addEventListener('pointerdown', hideSplash);
+  setTimeout(hideSplash, 1800);
+}
 const band = Function('a', 'b', 'return a \u0026\u0026 b');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const clock = (sec) => {

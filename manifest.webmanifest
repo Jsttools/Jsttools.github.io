@@ -1,6 +1,6 @@
 {
-  "name": "Lecturn Tablet-Prompter",
-  "short_name": "Lecturn",
+  "name": "Lectern Tablet-Prompter",
+  "short_name": "Lectern",
   "description": "Tablet prompter. Upload a PDF or Word file, set the duration, and auto-scroll the script.",
   "id": "./",
   "start_url": "./",
