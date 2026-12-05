@@ -68,8 +68,16 @@ async function extractPdf(buffer, fileName) {
   return { text, kind: pdf.numPages ? `PDF \u00b7 ${pdf.numPages}p` : "PDF", fileName };
 }
 
-function itemsToText(items) {
-  if (!items.length) return "";
+function endOf(part) {
+  return part.x + (part.w || Math.max(part.str.length, 1) * part.h * 0.45);
+}
+
+function median(nums) {
+  const sorted = [...nums].sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+}
+
+function groupLines(items) {
   const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
   const lines = [];
   for (const item of sorted) {
@@ -78,23 +86,28 @@ function itemsToText(items) {
     if (last && Math.abs(last.y - item.y) < threshold) last.parts.push(item);
     else lines.push({ y: item.y, h: item.h, parts: [item] });
   }
-  const built = [];
-  for (const line of lines) {
-    const parts = line.parts.sort((a, b) => a.x - b.x);
-    let text = "";
-    let end = null;
-    const x0 = parts[0].x;
-    for (const part of parts) {
-      const gap = end == null ? 0 : part.x - end;
-      const space = Math.max(part.h * 0.28, 1.5);
-      if (text && gap > space && !text.endsWith(" ") && !part.str.startsWith(" ")) text += " ";
-      text += part.str;
-      end = part.x + (part.w || Math.max(part.str.length, 1) * part.h * 0.45);
-    }
-    text = text.replace(/[ \t]+/g, " ").trim();
-    if (!text) continue;
-    built.push({ y: line.y, h: line.h, x0, x1: end == null ? x0 : end, text });
+  return lines;
+}
+
+function buildLine(line) {
+  const parts = [...line.parts].sort((a, b) => a.x - b.x);
+  if (!parts.length) return null;
+  let text = "";
+  let end = null;
+  const x0 = parts[0].x;
+  for (const part of parts) {
+    const gap = end == null ? 0 : part.x - end;
+    const space = Math.max((part.h || line.h) * 0.28, 1.5);
+    if (text && gap > space && !text.endsWith(" ") && !part.str.startsWith(" ")) text += " ";
+    text += part.str;
+    end = endOf(part);
   }
+  text = text.replace(/[ \t]+/g, " ").trim();
+  if (!text) return null;
+  return { y: line.y, h: line.h, x0, x1: end == null ? x0 : end, text, parts };
+}
+
+function joinBuilt(built) {
   if (!built.length) return "";
   const right = Math.max(...built.map((line) => line.x1));
   const left = Math.min(...built.map((line) => line.x0));
@@ -116,6 +129,119 @@ function itemsToText(items) {
     out += line.text;
   }
   return out;
+}
+
+function findGutter(items) {
+  if (items.length < 16) return null;
+  const minX = Math.min(...items.map((item) => item.x));
+  const maxX = Math.max(...items.map((item) => endOf(item)));
+  const width = maxX - minX;
+  if (width < 220) return null;
+  const bins = 60;
+  const counts = new Array(bins).fill(0);
+  for (const item of items) {
+    if ((item.w || 0) > width * 0.72) continue;
+    const start = Math.max(0, Math.floor(((item.x - minX) / width) * bins));
+    const stop = Math.min(bins - 1, Math.floor(((endOf(item) - minX) / width) * bins));
+    for (let i = start; i <= stop; i++) counts[i] += 1;
+  }
+  const lo = Math.floor(bins * 0.32);
+  const hi = Math.floor(bins * 0.68);
+  let best = null;
+  for (let i = lo; i < hi; i++) {
+    const left = counts.slice(Math.max(0, i - 8), i);
+    const right = counts.slice(i + 1, Math.min(bins, i + 9));
+    if (left.length < 4 || right.length < 4) continue;
+    const leftMed = median(left);
+    const rightMed = median(right);
+    if (leftMed < 8 || rightMed < 8) continue;
+    if (counts[i] > leftMed * 0.5 || counts[i] > rightMed * 0.5) continue;
+    const score = Math.min(leftMed, rightMed) - counts[i];
+    if (!best || score > best.score) best = { i, score };
+  }
+  if (!best) return null;
+  let start = best.i;
+  let stop = best.i;
+  const low = Math.max(counts[best.i] * 1.35, counts[best.i] + 1);
+  while (start > lo && counts[start - 1] <= low) start -= 1;
+  while (stop < hi - 1 && counts[stop + 1] <= low) stop += 1;
+  const gutterLeft = minX + (start / bins) * width;
+  const gutterRight = minX + ((stop + 1) / bins) * width;
+  if (gutterRight - gutterLeft < 8) return null;
+  return { left: gutterLeft, right: gutterRight };
+}
+
+function classifyLine(line, gutter) {
+  const parts = [...line.parts].sort((a, b) => a.x - b.x);
+  let hasLeft = false;
+  let hasRight = false;
+  let spans = false;
+  let gutterGap = false;
+  for (const part of parts) {
+    const x1 = endOf(part);
+    if (part.x < gutter.left && x1 > gutter.right) spans = true;
+    if (x1 <= gutter.left + 3) hasLeft = true;
+    if (part.x >= gutter.right - 3) hasRight = true;
+  }
+  for (let i = 1; i < parts.length; i++) {
+    if (endOf(parts[i - 1]) <= gutter.left + 3 && parts[i].x >= gutter.right - 3) gutterGap = true;
+  }
+  if (gutterGap) return "split";
+  if (spans || (hasLeft && hasRight)) return "full";
+  if (hasRight) return "right";
+  if (hasLeft) return "left";
+  return "full";
+}
+
+function itemsToText(items) {
+  if (!items.length) return "";
+  const lines = groupLines(items);
+  const built = lines.map(buildLine).filter(Boolean);
+  if (!built.length) return "";
+  const gutter = findGutter(items);
+  if (!gutter) return joinBuilt(built);
+  const blocks = [];
+  let columns = null;
+  for (const line of built) {
+    const kind = classifyLine(line, gutter);
+    if (kind === "full") {
+      if (columns) {
+        blocks.push(columns);
+        columns = null;
+      }
+      blocks.push({ kind: "full", lines: [line] });
+      continue;
+    }
+    if (!columns) columns = { kind: "cols", lines: [] };
+    columns.lines.push(line);
+  }
+  if (columns) blocks.push(columns);
+  const chunks = [];
+  for (const block of blocks) {
+    if (block.kind === "full") {
+      chunks.push(joinBuilt(block.lines));
+      continue;
+    }
+    const left = [];
+    const right = [];
+    for (const line of block.lines) {
+      const kind = classifyLine(line, gutter);
+      if (kind === "split") {
+        const leftParts = line.parts.filter((part) => endOf(part) <= gutter.right);
+        const rightParts = line.parts.filter((part) => part.x >= gutter.left);
+        const leftLine = buildLine({ y: line.y, h: line.h, parts: leftParts });
+        const rightLine = buildLine({ y: line.y, h: line.h, parts: rightParts });
+        if (leftLine) left.push(leftLine);
+        if (rightLine) right.push(rightLine);
+      } else if (kind === "right") right.push(line);
+      else left.push(line);
+    }
+    const leftText = joinBuilt(left);
+    const rightText = joinBuilt(right);
+    if (leftText) chunks.push(leftText);
+    if (rightText) chunks.push(rightText);
+  }
+  return chunks.filter(Boolean).join("\n\n");
 }
 
 async function extractDocx(buffer) {

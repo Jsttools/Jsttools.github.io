@@ -1,4 +1,4 @@
-const CACHE = "lectern-pages-v4";
+const CACHE = "lectern-pages-v5";
 const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./extract.js", "./favicon.svg", "./manifest.webmanifest", "./vendor/fonts.css", "./vendor/mammoth.browser.min.js", "./vendor/pdf.min.js", "./vendor/pdf.worker.min.js", "./vendor/fonts/newsreader-italic-latin-ext.woff2", "./vendor/fonts/newsreader-italic-latin.woff2", "./vendor/fonts/newsreader-latin-ext.woff2", "./vendor/fonts/newsreader-latin.woff2", "./vendor/fonts/outfit-latin-ext.woff2", "./vendor/fonts/outfit-latin.woff2"];
 
 self.addEventListener("install", (event) => {
@@ -26,7 +26,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: "no-cache" })
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
