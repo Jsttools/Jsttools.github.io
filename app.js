@@ -20,7 +20,7 @@ const state = {
   wall: localStorage.getItem('lectern-wall') !== '0',
   play: 'idle',
   progress: 0,
-  saved: null,
+  recent: [],
 };
 
 let rateIndex = 2;
@@ -85,13 +85,22 @@ function rememberScript() {
     kind: state.kind,
     savedAt: Date.now(),
   };
-  state.saved = saved;
-  withStore('readwrite', (store) => store.put(saved, 'last')).catch(() => {});
+  const rest = state.recent.filter((item) => item.text !== saved.text);
+  state.recent = [saved, ...rest].slice(0, 3);
+  withStore('readwrite', (store) => store.put(state.recent, 'recent')).catch(() => {});
 }
 
 function forgetScript() {
-  state.saved = null;
-  withStore('readwrite', (store) => store.delete('last')).catch(() => {});
+  const text = state.text;
+  state.recent = state.recent.filter((item) => item.text !== text);
+  withStore('readwrite', (store) => store.put(state.recent, 'recent')).catch(() => {});
+}
+
+function scriptLabel(item) {
+  const name = item.fileName || 'Saved script';
+  if (name !== 'Pasted script') return name;
+  const line = (item.text || '').trim().split('\n')[0].replace(/\s+/g, ' ');
+  return line.slice(0, 48) || name;
 }
 
 function setError(msg) {
@@ -122,10 +131,24 @@ function renderSetup() {
   const loaded = Boolean(state.text);
   $('loaded').classList.toggle('hidden', !loaded);
   $('drop').classList.toggle('hidden', loaded);
-  const canResume = band(!loaded, state.saved);
-  $('resumeBtn').classList.toggle('hidden', !canResume);
-  if (state.saved) {
-    $('resumeBtn').textContent = 'Open last script';
+  const recentWrap = $('recentWrap');
+  const recent = $('recent');
+  recent.innerHTML = '';
+  const showRecent = band(!loaded, state.recent.length > 0);
+  recentWrap.classList.toggle('hidden', !showRecent);
+  if (showRecent) {
+    for (const item of state.recent) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn';
+      const label = document.createElement('span');
+      label.textContent = scriptLabel(item);
+      b.appendChild(label);
+      b.addEventListener('click', () => {
+        loadDocument(item.fileName || 'Saved script', item.text, item.kind || 'Saved');
+      });
+      recent.appendChild(b);
+    }
   }
   if (loaded) {
     $('fileName').textContent = state.fileName;
@@ -313,6 +336,7 @@ function stopCountdown() {
 }
 
 function startCue() {
+  holdWake();
   if (!state.text) {
     setError('Add a document first - PDF, Word, or the sample script.');
     return;
@@ -420,11 +444,11 @@ drop.addEventListener('drop', async (e) => {
 
 $('replaceBtn').addEventListener('click', () => $('file').click());
 $('clearBtn').addEventListener('click', () => {
+  forgetScript();
   state.text = '';
   state.fileName = '';
   state.kind = '';
   state.words = 0;
-  forgetScript();
   renderSetup();
 });
 document.querySelectorAll('[data-dur]').forEach((btn) => {
@@ -459,12 +483,6 @@ $('usePaste').addEventListener('click', () => {
   loadDocument('Pasted script', v, 'Text');
   $('paste').value = '';
   $('pasteBox').classList.add('hidden');
-});
-$('resumeBtn').addEventListener('click', () => {
-  const saved = state.saved;
-  if (!saved) return;
-  if (!saved.text) return;
-  loadDocument(saved.fileName || 'Last script', saved.text, saved.kind || 'Saved');
 });
 $('startBtn').addEventListener('click', startCue);
 $('backBtn').addEventListener('click', () => {
@@ -510,6 +528,32 @@ document.querySelectorAll('.wall-switch').forEach((sw) => {
 paintWall();
 setInterval(paintWall, 1000);
 
+let wakeLock = null;
+let wakePending = false;
+function holdWake() {
+  if (!navigator.wakeLock) return;
+  if (document.visibilityState !== 'visible') return;
+  if (wakeLock || wakePending) return;
+  wakePending = true;
+  navigator.wakeLock
+    .request('screen')
+    .then((lock) => {
+      wakeLock = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) wakeLock = null;
+      });
+    })
+    .catch(() => {})
+    .then(() => {
+      wakePending = false;
+    });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') holdWake();
+});
+document.addEventListener('pointerdown', holdWake);
+holdWake();
+
 window.addEventListener('keydown', (e) => {
   if (band(e.code === 'Space', $('reader').classList.contains('on'))) {
     e.preventDefault();
@@ -526,10 +570,22 @@ window.addEventListener('resize', () => {
 
 renderSetup();
 paintPace();
-withStore('readonly', (store) => store.get('last'))
-  .then((saved) => {
-    if (saved) {
-      if (saved.text) state.saved = saved;
+withStore('readonly', (store) => store.get('recent'))
+  .then((list) => {
+    if (Array.isArray(list)) return list.filter((item) => item && item.text).slice(0, 3);
+    return withStore('readonly', (store) => store.get('last')).then((saved) => {
+      if (saved && saved.text) return [saved];
+      return [];
+    });
+  })
+  .then((list) => {
+    state.recent = list;
+    if (list.length) {
+      withStore('readwrite', (store) => {
+        store.put(list, 'recent');
+        store.delete('last');
+        return store.get('recent');
+      }).catch(() => {});
     }
     renderSetup();
   })

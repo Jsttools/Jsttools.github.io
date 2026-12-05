@@ -72,6 +72,9 @@ h1 { font-family: var(--display); font-weight: 500; font-size: 2rem; margin: 0.7
 .stepper { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .error { color: var(--danger); font-size: 0.9rem; margin: 0; }
 .preview { white-space: pre-wrap; font-family: var(--display); line-height: 1.5; max-height: 14rem; overflow: auto; color: var(--fg); }
+.recent { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.9rem; }
+.recent .btn { height: 3rem; justify-content: flex-start; width: 100%; }
+.recent .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cue { position: relative; flex: 1; min-height: 0; }
 .scroller { height: 100%; overflow: hidden; padding: 0 8vw; }
 .script { font-family: var(--display); font-weight: 500; line-height: 1.45; }

@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Lectern</title>
-    <meta name="description" content="Turn a PDF or Word file into a tablet teleprompter. Set the time; the script scrolls from top to bottom." />
+    <title>Lecturn Tablet-Prompter</title>
+    <meta name="description" content="Lecturn Tablet-Prompter. Turn a PDF or Word file into a scrolling cue on a tablet." />
     <meta name="theme-color" content="#0c0c0e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Lectern" />
+    <meta name="apple-mobile-web-app-title" content="Lecturn" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -27,8 +27,8 @@
             <path d="M13.6 16.5h4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
           </svg>
           <div>
-            <p class="title">Lectern</p>
-            <p class="kicker">Tablet cue</p>
+            <p class="title">Lecturn</p>
+            <p class="kicker">Tablet-Prompter</p>
           </div>
         </div>
         <div class="bar-end">
@@ -59,6 +59,10 @@
               </div>
             </div>
             <p class="preview" id="preview"></p>
+          </div>
+          <div id="recentWrap" class="recent hidden">
+            <p class="subtle">Last scripts</p>
+            <div id="recent"></div>
           </div>
         </section>
         <aside>
@@ -103,7 +107,6 @@
         </div>
       </div>
       <div class="footer">
-        <button class="btn hidden" id="resumeBtn" type="button">Open last script</button>
         <button class="btn primary" id="startBtn" type="button">Start cue</button>
         <div class="row2">
           <button class="btn" id="sampleBtn" type="button">Try a sample</button>
@@ -144,16 +147,16 @@
       <div class="panel">
         <div class="grow">
           <div>
-            <p class="title" style="font-style:normal;">Install on this tablet</p>
+            <p class="title" style="font-style:normal;">Install Lecturn</p>
             <p class="muted" style="margin:0.3rem 0 0;">Chrome on Android - about ten seconds.</p>
           </div>
           <button class="btn ghost sm" id="closeSheet" type="button" aria-label="Close">X</button>
         </div>
         <ol>
-          <li>Open Lectern in Chrome - not a social in-app browser.</li>
+          <li>Open Lecturn Tablet-Prompter in Chrome - not a social in-app browser.</li>
           <li>Tap the three-dot menu in the top-right corner.</li>
           <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-          <li>Confirm. Lectern lands on the home screen and opens full-screen.</li>
+          <li>Confirm. Lecturn lands on the home screen and opens full-screen.</li>
         </ol>
         <button class="btn primary" id="gotIt" type="button" style="width:100%;margin-top:0.5rem;">Got it</button>
       </div>
