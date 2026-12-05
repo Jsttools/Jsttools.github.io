@@ -5,6 +5,7 @@ const MAX_DUR = 3 * 60 * 60;
 const MIN_FONT = 28;
 const MAX_FONT = 84;
 const PRESETS = [60, 120, 180, 300, 600, 900];
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SAMPLE = 'Good evening. Thank you for being here.\n\nYou do not need a glass teleprompter. You need the words in front of you, large enough to read, moving at the pace you actually talk.\n\nSet the time before you begin. Two minutes. Five. Twelve. The scroll will finish when the clock does.\n\nRead the line that sits on the mark. If you need a breath, pause. The words will wait.\n\nWhen the last line reaches the mark, stop. That is the whole craft: load the script, choose the duration, and look up.\n\nThank you.';
 
 const state = {
@@ -17,8 +18,10 @@ const state = {
   countdown: localStorage.getItem('lectern-countdown') !== '0',
   play: 'idle',
   progress: 0,
-  extracting: false,
+  saved: null,
 };
+
+let rateIndex = 2;
 
 const $ = (id) => document.getElementById(id);
 const band = Function('a', 'b', 'return a \u0026\u0026 b');
@@ -28,11 +31,59 @@ const clock = (sec) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+const paceText = () => `${RATES[rateIndex]}\u00d7`;
 
 function save() {
   localStorage.setItem('lectern-duration-sec', String(state.duration));
   localStorage.setItem('lectern-font-size', String(state.font));
   localStorage.setItem('lectern-countdown', state.countdown ? '1' : '0');
+}
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('lectern', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('scripts')) db.createObjectStore('scripts');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function withStore(mode, run) {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction('scripts', mode);
+        const req = run(tx.objectStore('scripts'));
+        tx.oncomplete = () => {
+          db.close();
+          resolve(req ? req.result : undefined);
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      }),
+  );
+}
+
+function rememberScript() {
+  if (!state.text) return;
+  const saved = {
+    text: state.text,
+    fileName: state.fileName,
+    kind: state.kind,
+    savedAt: Date.now(),
+  };
+  state.saved = saved;
+  withStore('readwrite', (store) => store.put(saved, 'last')).catch(() => {});
+}
+
+function forgetScript() {
+  state.saved = null;
+  withStore('readwrite', (store) => store.delete('last')).catch(() => {});
 }
 
 function setError(msg) {
@@ -63,6 +114,11 @@ function renderSetup() {
   const loaded = Boolean(state.text);
   $('loaded').classList.toggle('hidden', !loaded);
   $('drop').classList.toggle('hidden', loaded);
+  const canResume = band(!loaded, state.saved);
+  $('resumeBtn').classList.toggle('hidden', !canResume);
+  if (state.saved) {
+    $('resumeBtn').textContent = 'Open last script';
+  }
   if (loaded) {
     $('fileName').textContent = state.fileName;
     $('kindLabel').textContent = state.kind || 'Document';
@@ -100,6 +156,7 @@ function loadDocument(name, text, kind) {
   state.kind = kind;
   state.words = words(trimmed);
   setError('');
+  rememberScript();
   renderSetup();
 }
 
@@ -110,6 +167,7 @@ let startedAt = null;
 let pausedAccum = 0;
 let pauseBegan = null;
 let durationMs = 0;
+let countTimer = 0;
 
 function splitParagraphs(text) {
   return text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
@@ -141,17 +199,21 @@ function maxScroll() {
   return Math.max(0, scroller.scrollHeight - scroller.clientHeight);
 }
 
+function effectiveMs() {
+  return durationMs / RATES[rateIndex];
+}
+
 function applyProgress(p) {
   state.progress = clamp(p, 0, 1);
   scroller.scrollTop = maxScroll() * state.progress;
-  const left = Math.ceil((1 - state.progress) * (durationMs / 1000));
+  const left = Math.ceil((1 - state.progress) * (effectiveMs() / 1000));
   $('remain').textContent = clock(left);
 }
 
 function tick(now) {
   if (state.play !== 'playing') return;
   const elapsed = now - startedAt - pausedAccum;
-  applyProgress(elapsed / durationMs);
+  applyProgress(elapsed / effectiveMs());
   if (state.progress >= 1) {
     state.play = 'done';
     $('playBtn').textContent = 'Play';
@@ -186,17 +248,52 @@ function pause() {
   cancelAnimationFrame(raf);
 }
 
+function paintPace() {
+  $('paceLabel').textContent = paceText();
+  $('slowerBtn').disabled = rateIndex === 0;
+  $('fasterBtn').disabled = rateIndex === RATES.length - 1;
+}
+
+function retarget(p) {
+  const effective = effectiveMs();
+  pausedAccum = 0;
+  startedAt = performance.now() - p * effective;
+  pauseBegan = state.play === 'paused' ? performance.now() : null;
+}
+
+function stepRate(dir) {
+  const next = clamp(rateIndex + dir, 0, RATES.length - 1);
+  if (next === rateIndex) return;
+  const p = state.progress;
+  rateIndex = next;
+  if (startedAt != null) retarget(p);
+  paintPace();
+  if (durationMs) applyProgress(p);
+}
+
+function stopCountdown() {
+  if (countTimer) {
+    clearInterval(countTimer);
+    countTimer = 0;
+  }
+  $('count').classList.add('hidden');
+}
+
 function startCue() {
   if (!state.text) {
     setError('Add a document first - PDF, Word, or the sample script.');
     return;
   }
+  stopCountdown();
   show('reader');
   $('fileChip').textContent = state.fileName;
+  rateIndex = 2;
+  paintPace();
   layoutScript();
   startedAt = null;
   pausedAccum = 0;
   pauseBegan = null;
+  durationMs = state.duration * 1000;
   applyProgress(0);
   if (state.countdown) {
     state.play = 'countdown';
@@ -204,11 +301,10 @@ function startCue() {
     const el = $('count');
     el.classList.remove('hidden');
     el.textContent = String(n);
-    const id = setInterval(() => {
+    countTimer = setInterval(() => {
       n -= 1;
       if (n <= 0) {
-        clearInterval(id);
-        el.classList.add('hidden');
+        stopCountdown();
         play();
       } else el.textContent = String(n);
     }, 900);
@@ -253,7 +349,8 @@ $('closeSheet').addEventListener('click', () => $('installSheet').classList.add(
 $('gotIt').addEventListener('click', () => $('installSheet').classList.add('hidden'));
 
 $('file').addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
+  const files = e.target.files;
+  const file = files ? files[0] : null;
   e.target.value = '';
   if (!file) return;
   setError('');
@@ -277,7 +374,8 @@ drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', async (e) => {
   e.preventDefault();
   drop.classList.remove('over');
-  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  const files = e.dataTransfer.files;
+  const file = files ? files[0] : null;
   if (!file) return;
   try {
     const result = await extractFromFile(file);
@@ -293,6 +391,7 @@ $('clearBtn').addEventListener('click', () => {
   state.fileName = '';
   state.kind = '';
   state.words = 0;
+  forgetScript();
   renderSetup();
 });
 document.querySelectorAll('[data-dur]').forEach((btn) => {
@@ -331,8 +430,15 @@ $('usePaste').addEventListener('click', () => {
   $('paste').value = '';
   $('pasteBox').classList.add('hidden');
 });
+$('resumeBtn').addEventListener('click', () => {
+  const saved = state.saved;
+  if (!saved) return;
+  if (!saved.text) return;
+  loadDocument(saved.fileName || 'Last script', saved.text, saved.kind || 'Saved');
+});
 $('startBtn').addEventListener('click', startCue);
 $('backBtn').addEventListener('click', () => {
+  stopCountdown();
   cancelAnimationFrame(raf);
   state.play = 'idle';
   show('setup');
@@ -348,6 +454,8 @@ $('restartBtn').addEventListener('click', () => {
   applyProgress(0);
   play();
 });
+$('slowerBtn').addEventListener('click', () => stepRate(-1));
+$('fasterBtn').addEventListener('click', () => stepRate(1));
 $('smallerBtn').addEventListener('click', () => {
   state.font = clamp(state.font - 2, MIN_FONT, MAX_FONT);
   save();
@@ -377,3 +485,12 @@ window.addEventListener('resize', () => {
 });
 
 renderSetup();
+paintPace();
+withStore('readonly', (store) => store.get('last'))
+  .then((saved) => {
+    if (saved) {
+      if (saved.text) state.saved = saved;
+    }
+    renderSetup();
+  })
+  .catch(() => {});
