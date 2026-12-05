@@ -6,6 +6,7 @@ const MIN_FONT = 28;
 const MAX_FONT = 84;
 const PRESETS = [60, 120, 180, 300, 600, 900];
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const BASE_WPM = 100;
 const SAMPLE = 'Good evening. Thank you for being here.\n\nYou do not need a glass teleprompter. You need the words in front of you, large enough to read, moving at the pace you actually talk.\n\nSet the time before you begin. Two minutes. Five. Twelve. The scroll will finish when the clock does.\n\nRead the line that sits on the mark. If you need a breath, pause. The words will wait.\n\nWhen the last line reaches the mark, stop. That is the whole craft: load the script, choose the duration, and look up.\n\nThank you.';
 
 const state = {
@@ -32,7 +33,13 @@ const clock = (sec) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
-const paceText = () => `${RATES[rateIndex]}\u00d7`;
+const durationForWords = (count) => clamp((count / BASE_WPM) * 60, MIN_DUR, MAX_DUR);
+const readingWpm = () => {
+  const rate = RATES[rateIndex];
+  if (!state.words || !state.duration) return Math.round(BASE_WPM * rate);
+  return Math.max(1, Math.round((state.words / state.duration) * 60 * rate));
+};
+const paceText = () => `${readingWpm()} wpm`;
 
 function save() {
   localStorage.setItem('lectern-duration-sec', String(state.duration));
@@ -176,6 +183,8 @@ function loadDocument(name, text, kind) {
   state.fileName = name;
   state.kind = kind;
   state.words = words(trimmed);
+  state.duration = durationForWords(state.words);
+  save();
   setError('');
   rememberScript();
   renderSetup();
@@ -441,10 +450,7 @@ $('countSwitch').addEventListener('click', () => {
   renderSetup();
 });
 $('sampleBtn').addEventListener('click', () => {
-  loadDocument('Sample cue - two minutes.md', SAMPLE, 'Sample');
-  state.duration = 120;
-  save();
-  renderSetup();
+  loadDocument('Sample cue', SAMPLE, 'Sample');
 });
 $('pasteBtn').addEventListener('click', () => $('pasteBox').classList.toggle('hidden'));
 $('usePaste').addEventListener('click', () => {
