@@ -7,8 +7,9 @@ async function extractFromFile(file) {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const name = file.name.toLowerCase();
-  const head = String.fromCharCode(...bytes.subarray(0, Math.min(8, bytes.length)));
-  if (head.startsWith("%PDF-") || name.endsWith(".pdf")) {
+  const type = (file.type || "").toLowerCase();
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, Math.min(1024, bytes.length)));
+  if (head.includes("%PDF-") || name.endsWith(".pdf") || type === "application/pdf") {
     return extractPdf(buffer, file.name);
   }
   if (band(bytes[0] === 0x50, bytes[1] === 0x4b)) {
@@ -32,7 +33,15 @@ async function extractFromFile(file) {
 async function extractPdf(buffer, fileName) {
   const pdfjs = await import("./vendor/pdf.min.js");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.js", import.meta.url).href;
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer), verbosity: 0 }).promise;
+  let pdf;
+  try {
+    pdf = await pdfjs.getDocument({ data: new Uint8Array(buffer.slice(0)), verbosity: 0 }).promise;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (/password/i.test(msg)) throw new Error("This PDF is password protected.");
+    if (/invalid pdf/i.test(msg)) throw new Error("That file does not look like a readable PDF.");
+    throw err;
+  }
   const pages = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
@@ -41,7 +50,13 @@ async function extractPdf(buffer, fileName) {
     for (const item of content.items) {
       if (!item || typeof item.str !== "string" || !item.str) continue;
       const t = item.transform || [1, 0, 0, 1, 0, 0];
-      items.push({ str: item.str, x: t[4] || 0, y: t[5] || 0, h: item.height || Math.abs(t[3] || 12) });
+      items.push({
+        str: item.str,
+        x: t[4] || 0,
+        y: t[5] || 0,
+        h: item.height || Math.abs(t[3] || 12),
+        w: item.width || 0,
+      });
     }
     const text = itemsToText(items);
     if (text) pages.push(text);
@@ -60,16 +75,45 @@ function itemsToText(items) {
   for (const item of sorted) {
     const last = lines[lines.length - 1];
     const threshold = Math.max(item.h * 0.45, 2);
-    if (band(last, Math.abs(last.y - item.y) < threshold)) last.parts.push(item);
+    if (last && Math.abs(last.y - item.y) < threshold) last.parts.push(item);
     else lines.push({ y: item.y, h: item.h, parts: [item] });
   }
-  let out = "";
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const text = line.parts.sort((a, b) => a.x - b.x).map((p) => p.str).join(" ").replace(/\s+/g, " ").trim();
+  const built = [];
+  for (const line of lines) {
+    const parts = line.parts.sort((a, b) => a.x - b.x);
+    let text = "";
+    let end = null;
+    const x0 = parts[0].x;
+    for (const part of parts) {
+      const gap = end == null ? 0 : part.x - end;
+      const space = Math.max(part.h * 0.28, 1.5);
+      if (text && gap > space && !text.endsWith(" ") && !part.str.startsWith(" ")) text += " ";
+      text += part.str;
+      end = part.x + (part.w || Math.max(part.str.length, 1) * part.h * 0.45);
+    }
+    text = text.replace(/[ \t]+/g, " ").trim();
     if (!text) continue;
-    if (out) out += lines[i - 1].y - line.y > lines[i - 1].h * 1.65 ? "\n\n" : "\n";
-    out += text;
+    built.push({ y: line.y, h: line.h, x0, x1: end == null ? x0 : end, text });
+  }
+  if (!built.length) return "";
+  const right = Math.max(...built.map((line) => line.x1));
+  const left = Math.min(...built.map((line) => line.x0));
+  let out = built[0].text;
+  for (let i = 1; i < built.length; i++) {
+    const line = built[i];
+    const prev = built[i - 1];
+    const gap = prev.y - line.y;
+    const paragraph = gap > Math.max(prev.h, line.h) * 1.55;
+    const margin = Math.max(prev.h * 2, 14);
+    const atLeft = line.x0 <= left + margin;
+    const full = prev.x1 >= right - margin;
+    const continues = atLeft && /^[a-z]/.test(line.text) && !/[.!?…]["']?$/.test(prev.text);
+    if (paragraph) out += "\n\n";
+    else if (atLeft && (full || continues)) {
+      if (out.endsWith("-") && /^[A-Za-z]/.test(line.text)) out = out.slice(0, -1);
+      else out += " ";
+    } else out += "\n";
+    out += line.text;
   }
   return out;
 }
