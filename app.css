@@ -32,10 +32,6 @@ header.bar {
 }
 .brand { display: flex; align-items: center; gap: 0.75rem; }
 .mark { width: 2rem; height: 2rem; }
-.mark.ask {
-  display: inline-flex; align-items: center; justify-content: center;
-  font-family: var(--display); font-size: 1.85rem; line-height: 1; font-weight: 500;
-}
 .splash {
   position: fixed; inset: 0; z-index: 40; background: var(--bg);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -94,7 +90,8 @@ h1 { font-family: var(--display); font-weight: 500; font-size: 2rem; margin: 0.7
 .recent .btn { height: 3rem; justify-content: flex-start; width: 100%; }
 .recent .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cue { position: relative; flex: 1; min-height: 0; }
-.scroller { height: 100%; overflow: hidden; padding: 0 8vw; }
+.scroller { height: 100%; overflow: hidden; padding: 0 8vw; touch-action: none; user-select: none; cursor: grab; }
+.scroller.dragging { cursor: grabbing; }
 .script { font-family: var(--display); font-weight: 500; line-height: 1.45; }
 .script p { margin: 0 0 1.1em; }
 .script br { line-height: inherit; }
@@ -151,6 +148,10 @@ textarea {
 }
 .info-body { padding: 0.5rem 1.5rem max(1.5rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.75rem; max-width: 36rem; }
 .info a { color: var(--fg); }
+.lang {
+  width: 100%; height: 3rem; margin-top: 0.75rem; padding: 0 0.8rem;
+  border: 0; border-radius: 12px; background: var(--surface-2); color: var(--fg); font: inherit;
+}
 .switch.on { background: var(--accent); }
 .switch i { position: absolute; top: 2px; left: 2px; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--muted); transition: transform 150ms; }
 .switch.on i { transform: translateX(1.25rem); background: var(--accent-fg); }

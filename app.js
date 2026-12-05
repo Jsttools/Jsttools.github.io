@@ -51,6 +51,213 @@ const readingWpm = () => {
 };
 const paceText = () => `${readingWpm()} wpm`;
 
+const LANG_KEY = 'lectern-lang';
+const I18N_KEY = 'lectern-i18n';
+const LANGS = [
+  ['en', 'English'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  ['pt', 'Português'],
+  ['de', 'Deutsch'],
+  ['it', 'Italiano'],
+  ['nl', 'Nederlands'],
+  ['pl', 'Polski'],
+  ['uk', 'Українська'],
+  ['ru', 'Русский'],
+  ['tr', 'Türkçe'],
+  ['ar', 'العربية'],
+  ['hi', 'हिन्दी'],
+  ['zh-CN', '中文'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['vi', 'Tiếng Việt'],
+  ['id', 'Bahasa Indonesia'],
+  ['th', 'ไทย'],
+];
+let uiLang = localStorage.getItem(LANG_KEY) || 'en';
+if (!LANGS.some(([code]) => code === uiLang)) uiLang = 'en';
+const memory = new Map();
+try {
+  const saved = JSON.parse(localStorage.getItem(I18N_KEY) || '{}');
+  Object.entries(saved).forEach(([key, value]) => memory.set(key, value));
+} catch (err) {
+  /* keep an empty memory */
+}
+const tx = (text) => {
+  if (text == null || uiLang === 'en') return text == null ? '' : text;
+  const hit = memory.get(uiLang + '\n' + text);
+  return hit == null ? text : hit;
+};
+function setText(el, text) {
+  if (!el) return;
+  el.dataset.en = text;
+  el.textContent = tx(text);
+  const node = el.firstChild;
+  if (node && node.nodeType === 3) node.__en = text;
+}
+const lettered = (text) => /\p{L}/u.test(text);
+function persistMemory() {
+  const dump = {};
+  memory.forEach((value, key) => {
+    if (key.length <= 180 && String(value).length <= 240) dump[key] = value;
+  });
+  try {
+    localStorage.setItem(I18N_KEY, JSON.stringify(dump));
+  } catch (err) {
+    /* the tablet can refuse a full store */
+  }
+}
+async function googleBatch(texts) {
+  const sep = '\n§§§\n';
+  const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='
+    + encodeURIComponent(uiLang) + '&dt=t&q=' + encodeURIComponent(texts.join(sep));
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('translate');
+  const data = await res.json();
+  const parts = data[0].map((part) => part[0]).join('').split('§§§').map((part) => part.trim());
+  if (parts.length !== texts.length) throw new Error('split');
+  return parts;
+}
+async function translateAll(texts) {
+  const result = new Array(texts.length);
+  const need = [];
+  texts.forEach((text, index) => {
+    const key = uiLang + '\n' + text;
+    if (memory.has(key)) result[index] = memory.get(key);
+    else need.push(index);
+  });
+  const groups = [];
+  let group = [];
+  let size = 0;
+  need.forEach((index) => {
+    if (group.length && size + texts[index].length > 2800) {
+      groups.push(group);
+      group = [];
+      size = 0;
+    }
+    group.push(index);
+    size += texts[index].length + 8;
+  });
+  if (group.length) groups.push(group);
+  let missed = false;
+  for (const indexes of groups) {
+    const sources = indexes.map((index) => texts[index]);
+    let parts;
+    try {
+      parts = await googleBatch(sources);
+    } catch (err) {
+      parts = [];
+      for (const source of sources) {
+        try {
+          const one = await googleBatch([source]);
+          parts.push(one[0]);
+        } catch (inner) {
+          parts.push(source);
+          missed = true;
+        }
+      }
+    }
+    indexes.forEach((index, n) => {
+      memory.set(uiLang + '\n' + texts[index], parts[n]);
+      result[index] = parts[n];
+    });
+  }
+  persistMemory();
+  return { texts: result, missed };
+}
+function skipLocale(el) {
+  return !el || Boolean(el.closest('script, style, .notranslate'));
+}
+function collectLocale(root) {
+  const nodes = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    const parent = node.parentElement;
+    if (!skipLocale(parent)) {
+      if (parent.dataset && parent.dataset.en != null && parent.childNodes.length === 1) node.__en = parent.dataset.en;
+      else if (node.__en == null) node.__en = node.nodeValue;
+      if (lettered(node.__en)) nodes.push(node);
+    }
+    node = walker.nextNode();
+  }
+  const attrs = [];
+  root.querySelectorAll('[aria-label], [placeholder]').forEach((el) => {
+    if (skipLocale(el)) return;
+    if (el.hasAttribute('aria-label')) {
+      if (el.dataset.ariaEn == null) el.dataset.ariaEn = el.getAttribute('aria-label');
+      if (lettered(el.dataset.ariaEn)) attrs.push(el);
+    }
+    if (el.hasAttribute('placeholder')) {
+      if (el.dataset.phEn == null) el.dataset.phEn = el.getAttribute('placeholder');
+    }
+  });
+  const placeholders = [];
+  root.querySelectorAll('[placeholder]').forEach((el) => {
+    if (skipLocale(el)) return;
+    if (el.dataset.phEn == null) el.dataset.phEn = el.getAttribute('placeholder');
+    if (lettered(el.dataset.phEn)) placeholders.push(el);
+  });
+  return { nodes, attrs, placeholders };
+}
+function applyCore(full, translated) {
+  const lead = full.match(/^\s*/)[0];
+  const tail = full.slice(lead.length).match(/\s*$/)[0];
+  return lead + translated + tail;
+}
+let localGen = 0;
+let localTimer = 0;
+function queueLocalize() {
+  clearTimeout(localTimer);
+  localTimer = setTimeout(() => { localize(); }, 30);
+}
+async function localize() {
+  const gen = ++localGen;
+  const note = $('langNote');
+  const bag = collectLocale(document.body);
+  if (uiLang === 'en') {
+    bag.nodes.forEach((item) => { item.nodeValue = item.__en; });
+    bag.attrs.forEach((el) => el.setAttribute('aria-label', el.dataset.ariaEn));
+    bag.placeholders.forEach((el) => el.setAttribute('placeholder', el.dataset.phEn));
+    if (note) note.textContent = '';
+    return;
+  }
+  const texts = []
+    .concat(bag.nodes.map((item) => item.__en.trim()))
+    .concat(bag.attrs.map((el) => el.dataset.ariaEn.trim()))
+    .concat(bag.placeholders.map((el) => el.dataset.phEn.trim()));
+  if (!texts.length) return;
+  const needsNetwork = texts.some((text) => !memory.has(uiLang + '\n' + text));
+  if (note && needsNetwork) note.textContent = 'Translating…';
+  try {
+    const outcome = await translateAll(texts);
+    if (gen !== localGen) return;
+    const translated = outcome.texts;
+    let index = 0;
+    bag.nodes.forEach((item) => {
+      item.nodeValue = applyCore(item.__en, translated[index]);
+      index += 1;
+    });
+    bag.attrs.forEach((el) => {
+      el.setAttribute('aria-label', translated[index]);
+      index += 1;
+    });
+    bag.placeholders.forEach((el) => {
+      el.setAttribute('placeholder', translated[index]);
+      index += 1;
+    });
+    if (note) {
+      note.textContent = outcome.missed
+        ? 'Translation needs a network. Open text stays in English until then.'
+        : '';
+    }
+    if ($('reader').classList.contains('on')) applyProgress(state.progress);
+  } catch (err) {
+    if (gen !== localGen || !note) return;
+    note.textContent = 'Translation needs a network. Open text stays in English until then.';
+  }
+}
+
 function save() {
   localStorage.setItem('lectern-duration-sec', String(state.duration));
   localStorage.setItem('lectern-font-size', String(state.font));
@@ -118,26 +325,31 @@ function setError(msg) {
   if (!msg) {
     el.classList.add('hidden');
     el.textContent = '';
+    delete el.dataset.en;
     return;
   }
   el.classList.remove('hidden');
-  el.textContent = msg;
+  setText(el, msg);
+  queueLocalize();
 }
 
 function renderSetup() {
   state.duration = clamp(state.duration, MIN_DUR, MAX_DUR);
   state.font = clamp(state.font, MIN_FONT, MAX_FONT);
   $('clock').textContent = clock(state.duration);
-  $('fontLabel').textContent = `${state.font} px`;
+  setText($('fontLabel'), `${state.font} px`);
   $('fontBar').style.width = `${((state.font - MIN_FONT) / (MAX_FONT - MIN_FONT)) * 100}%`;
   $('countSwitch').classList.toggle('on', state.countdown);
   $('countSwitch').setAttribute('aria-checked', String(state.countdown));
   const wpm = band(state.words, state.duration)
     ? Math.round(state.words / (state.duration / 60))
     : 0;
-  $('stats').textContent = state.words
-    ? `${state.words.toLocaleString()} words \u00b7 ${wpm} wpm`
-    : 'Word count appears after a file is loaded.';
+  setText(
+    $('stats'),
+    state.words
+      ? `${state.words.toLocaleString()} words \u00b7 ${wpm} wpm`
+      : 'Word count appears after a file is loaded.',
+  );
   const loaded = Boolean(state.text);
   $('loaded').classList.toggle('hidden', !loaded);
   $('drop').classList.toggle('hidden', loaded);
@@ -162,7 +374,7 @@ function renderSetup() {
   }
   if (loaded) {
     $('fileName').textContent = state.fileName;
-    $('kindLabel').textContent = state.kind || 'Document';
+    setText($('kindLabel'), state.kind || 'Document');
     $('preview').textContent = state.text.slice(0, 900);
   }
   const presets = $('presets');
@@ -179,6 +391,7 @@ function renderSetup() {
     });
     presets.appendChild(b);
   }
+  queueLocalize();
 }
 
 
@@ -197,7 +410,8 @@ function paintWall() {
     time.classList.toggle('hidden', !on);
     sw.classList.toggle('on', on);
     sw.setAttribute('aria-checked', String(on));
-    sw.setAttribute('aria-label', label);
+    sw.dataset.ariaEn = label;
+    sw.setAttribute('aria-label', tx(label));
   });
 }
 
@@ -250,6 +464,7 @@ function layoutScript() {
   const h = scroller.clientHeight;
   scriptEl.style.paddingTop = `${Math.round(h * 0.32)}px`;
   scriptEl.style.paddingBottom = `${Math.round(h * 0.55)}px`;
+  queueLocalize();
 }
 
 function escapeHtml(s) {
@@ -282,7 +497,7 @@ function tick(now) {
   applyProgress(elapsed / effectiveMs());
   if (state.progress >= 1) {
     state.play = 'done';
-    $('playBtn').textContent = 'Play';
+    setText($('playBtn'), 'Play');
     return;
   }
   raf = requestAnimationFrame(tick);
@@ -301,7 +516,7 @@ function play() {
     pauseBegan = null;
   }
   state.play = 'playing';
-  $('playBtn').textContent = '||';
+  setText($('playBtn'), '||');
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(tick);
 }
@@ -310,14 +525,15 @@ function pause() {
   if (state.play !== 'playing') return;
   state.play = 'paused';
   pauseBegan = performance.now();
-  $('playBtn').textContent = 'Play';
+  setText($('playBtn'), 'Play');
   cancelAnimationFrame(raf);
 }
 
 function paintPace() {
-  $('paceLabel').textContent = paceText();
+  setText($('paceLabel'), paceText());
   $('slowerBtn').disabled = rateIndex === 0;
   $('fasterBtn').disabled = rateIndex === RATES.length - 1;
+  queueLocalize();
 }
 
 function retarget(p) {
@@ -421,14 +637,14 @@ $('file').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!file) return;
   setError('');
-  $('dropTitle').textContent = 'Reading the file';
+  setText($('dropTitle'), 'Reading the file');
   try {
     const result = await extractFromFile(file);
     loadDocument(file.name, result.text, result.kind);
   } catch (err) {
     setError(err instanceof Error ? err.message : 'Could not read that file.');
   } finally {
-    $('dropTitle').textContent = 'Drop a document';
+    setText($('dropTitle'), 'Drop a document');
   }
 });
 
@@ -584,6 +800,70 @@ window.addEventListener('resize', () => {
     layoutScript();
     applyProgress(state.progress);
   }
+});
+
+let drag = null;
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const resume = drag.moved && drag.wasPlaying;
+  const moved = drag.moved;
+  drag = null;
+  scroller.classList.remove('dragging');
+  if (!moved) return;
+  if (resume) {
+    state.play = 'playing';
+    retarget(state.progress);
+    play();
+    return;
+  }
+  state.play = 'paused';
+  retarget(state.progress);
+  setText($('playBtn'), 'Play');
+}
+scroller.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const max = maxScroll();
+  if (max <= 0) return;
+  drag = {
+    id: e.pointerId,
+    y: e.clientY,
+    top: scroller.scrollTop,
+    wasPlaying: state.play === 'playing',
+    moved: false,
+  };
+  scroller.setPointerCapture(e.pointerId);
+});
+scroller.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const delta = drag.y - e.clientY;
+  if (!drag.moved) {
+    if (Math.abs(delta) < 8) return;
+    drag.moved = true;
+    scroller.classList.add('dragging');
+    if (state.play === 'countdown') stopCountdown();
+    if (state.play === 'playing') pause();
+  }
+  const max = maxScroll();
+  const top = clamp(drag.top + delta, 0, max);
+  applyProgress(max ? top / max : 0);
+});
+scroller.addEventListener('pointerup', endDrag);
+scroller.addEventListener('pointercancel', endDrag);
+
+const langSelect = $('lang');
+LANGS.forEach(([code, name]) => {
+  const option = document.createElement('option');
+  option.value = code;
+  option.textContent = name;
+  langSelect.appendChild(option);
+});
+langSelect.value = uiLang;
+langSelect.addEventListener('change', () => {
+  uiLang = langSelect.value;
+  localStorage.setItem(LANG_KEY, uiLang);
+  const note = $('langNote');
+  if (note) note.textContent = uiLang === 'en' ? '' : 'Translating…';
+  localize();
 });
 
 renderSetup();
