@@ -1,10 +1,11 @@
-const CACHE = "lectern-pages-v3";
+const CACHE = "lectern-pages-v4";
+const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./extract.js", "./favicon.svg", "./manifest.webmanifest", "./vendor/fonts.css", "./vendor/mammoth.browser.min.js", "./vendor/pdf.min.js", "./vendor/pdf.worker.min.js", "./vendor/fonts/newsreader-italic-latin-ext.woff2", "./vendor/fonts/newsreader-italic-latin.woff2", "./vendor/fonts/newsreader-latin-ext.woff2", "./vendor/fonts/newsreader-latin.woff2", "./vendor/fonts/outfit-latin-ext.woff2", "./vendor/fonts/outfit-latin.woff2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(["./", "./index.html", "./app.css", "./app.js", "./extract.js", "./favicon.svg", "./manifest.webmanifest"]))
+      .then((cache) => cache.addAll(ASSETS))
       .then(() => self.skipWaiting()),
   );
 });
@@ -27,8 +28,10 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(request, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
         return response;
       })
       .catch(() =>

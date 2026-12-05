@@ -1,0 +1,14 @@
+PDF.js 4.10.38
+https://github.com/mozilla/pdf.js
+Apache License 2.0
+
+Mammoth 1.11.0
+https://github.com/mwilliamson/mammoth.js
+BSD 2-Clause License
+
+Newsreader and Outfit
+https://fonts.google.com
+SIL Open Font License 1.1
+
+These files are stored with Lectern so an installed tablet can open a
+PDF or Word script, and draw the cue, without a network connection.

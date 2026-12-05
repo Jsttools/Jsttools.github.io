@@ -13,10 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600" rel="stylesheet" />
+    <link rel="stylesheet" href="./vendor/fonts.css" />
     <link rel="stylesheet" href="./app.css" />
   </head>
   <body>
@@ -34,7 +31,13 @@
             <p class="kicker">Tablet cue</p>
           </div>
         </div>
-        <button class="btn sm" id="installBtn" type="button">Install</button>
+        <div class="bar-end">
+          <div class="wall">
+            <time class="wall-time">--:--</time>
+            <button class="switch wall-switch" type="button" role="switch" aria-checked="true" aria-label="Hide the time"><i></i></button>
+          </div>
+          <button class="btn sm" id="installBtn" type="button">Install</button>
+        </div>
       </header>
       <main class="setup">
         <section class="card" style="display:flex;flex-direction:column;min-height:16rem;">
@@ -112,8 +115,14 @@
       <div class="cue">
         <div class="cue-chrome" id="cueChrome">
           <button class="btn sm" id="backBtn" type="button">Back</button>
-          <span class="muted" id="remain">2:00</span>
-          <span class="muted" id="fileChip"></span>
+          <div class="cue-mid">
+            <span class="muted" id="remain">2:00</span>
+            <span class="muted" id="fileChip"></span>
+          </div>
+          <div class="wall">
+            <time class="wall-time">--:--</time>
+            <button class="switch wall-switch" type="button" role="switch" aria-checked="true" aria-label="Hide the time"><i></i></button>
+          </div>
         </div>
         <div class="hairline"></div>
         <div class="scroller" id="scroller">
@@ -149,7 +158,7 @@
         <button class="btn primary" id="gotIt" type="button" style="width:100%;margin-top:0.5rem;">Got it</button>
       </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js"></script>
+    <script src="./vendor/mammoth.browser.min.js"></script>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

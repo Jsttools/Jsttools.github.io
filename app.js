@@ -16,6 +16,7 @@ const state = {
   duration: Number(localStorage.getItem('lectern-duration-sec')) || 120,
   font: Number(localStorage.getItem('lectern-font-size')) || 44,
   countdown: localStorage.getItem('lectern-countdown') !== '0',
+  wall: localStorage.getItem('lectern-wall') !== '0',
   play: 'idle',
   progress: 0,
   saved: null,
@@ -140,6 +141,26 @@ function renderSetup() {
   }
 }
 
+
+function wallText() {
+  return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function paintWall() {
+  const on = state.wall;
+  const label = on ? 'Hide the time' : 'Show the time';
+  const text = wallText();
+  document.querySelectorAll('.wall').forEach((box) => {
+    const time = box.querySelector('time');
+    const sw = box.querySelector('button');
+    time.textContent = text;
+    time.classList.toggle('hidden', !on);
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', String(on));
+    sw.setAttribute('aria-label', label);
+  });
+}
+
 function show(which) {
   $('setup').classList.toggle('on', which === 'setup');
   $('reader').classList.toggle('on', which === 'reader');
@@ -169,8 +190,12 @@ let pauseBegan = null;
 let durationMs = 0;
 let countTimer = 0;
 
-function splitParagraphs(text) {
-  return text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+function scriptHtml(text) {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const blocks = normalized.split(/\n{2,}/).filter((block) => block.length);
+  return blocks
+    .map((block) => '<p>' + block.split('\n').map((line) => escapeHtml(line)).join('<br>') + '</p>')
+    .join('');
 }
 
 function applyFont() {
@@ -178,8 +203,7 @@ function applyFont() {
 }
 
 function layoutScript() {
-  const paras = splitParagraphs(state.text);
-  scriptEl.innerHTML = paras.map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+  scriptEl.innerHTML = scriptHtml(state.text);
   applyFont();
   const h = scroller.clientHeight;
   scriptEl.style.paddingTop = `${Math.round(h * 0.32)}px`;
@@ -470,6 +494,16 @@ $('largerBtn').addEventListener('click', () => {
   layoutScript();
   applyProgress(state.progress);
 });
+document.querySelectorAll('.wall-switch').forEach((sw) => {
+  sw.addEventListener('click', () => {
+    state.wall = !state.wall;
+    localStorage.setItem('lectern-wall', state.wall ? '1' : '0');
+    paintWall();
+  });
+});
+paintWall();
+setInterval(paintWall, 1000);
+
 window.addEventListener('keydown', (e) => {
   if (band(e.code === 'Space', $('reader').classList.contains('on'))) {
     e.preventDefault();
