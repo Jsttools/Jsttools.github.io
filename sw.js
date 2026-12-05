@@ -1,4 +1,4 @@
-const CACHE = "lectern-pages-v2";
+const CACHE = "lectern-pages-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

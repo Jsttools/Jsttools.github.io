@@ -1,9 +1,5 @@
 # Lectern
 
-Tablet teleprompter. Open this site on any Android tablet and tap Install.
+This is the tablet install. Same app as https://github.com/Jsttools/lectern/tree/main/docs
 
-**Project:** https://github.com/Jsttools/lectern
-
-**Install URL:** https://jsttools.github.io/
-
-On the tablet, open Chrome, go to that address, then Install app / Add to Home screen.
+Open https://jsttools.github.io/ in Chrome on the tablet, then Add to Home screen.
