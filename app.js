@@ -6,7 +6,7 @@ const MIN_FONT = 28;
 const MAX_FONT = 84;
 const PRESETS = [60, 120, 180, 300, 600, 900];
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const BASE_WPM = 100;
+const BASE_WPM = 150;
 const SAMPLE = 'Good evening. Thank you for being here.\n\nYou do not need a glass teleprompter. You need the words in front of you, large enough to read, moving at the pace you actually talk.\n\nSet the time before you begin. Two minutes. Five. Twelve. The scroll will finish when the clock does.\n\nRead the line that sits on the mark. If you need a breath, pause. The words will wait.\n\nWhen the last line reaches the mark, stop. That is the whole craft: load the script, choose the duration, and look up.\n\nThank you.';
 
 const state = {
