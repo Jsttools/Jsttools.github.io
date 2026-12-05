@@ -362,7 +362,7 @@ function renderSetup() {
     for (const item of state.recent) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn';
+      b.className = 'btn notranslate';
       const label = document.createElement('span');
       label.textContent = scriptLabel(item);
       b.appendChild(label);

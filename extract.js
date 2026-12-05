@@ -43,6 +43,7 @@ async function extractPdf(buffer, fileName) {
     throw err;
   }
   const pages = [];
+  let pictured = false;
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
@@ -60,12 +61,35 @@ async function extractPdf(buffer, fileName) {
     }
     const text = itemsToText(items);
     if (text) pages.push(text);
+    else if (!pictured) {
+      try {
+        pictured = await pageIsPicture(page, pdfjs.OPS);
+      } catch (err) {
+        pictured = false;
+      }
+    }
   }
   const text = pages.join("\n\n").replace(/[ \t]+\n/g, "\n").trim();
   if (!text) {
-    throw new Error("This PDF has no selectable text. Try a Word file, or a PDF that is not a scan.");
+    if (pictured) {
+      throw new Error("This PDF is a scan. The pages are pictures, so there is no text to read.");
+    }
+    throw new Error("This PDF has no text to read.");
   }
   return { text, kind: pdf.numPages ? `PDF \u00b7 ${pdf.numPages}p` : "PDF", fileName };
+}
+
+async function pageIsPicture(page, OPS) {
+  if (!OPS) return false;
+  const codes = [
+    OPS.paintImageXObject,
+    OPS.paintInlineImageXObject,
+    OPS.paintImageMaskXObject,
+    OPS.paintImageXObjectRepeat,
+  ].filter((code) => typeof code === "number");
+  if (!codes.length) return false;
+  const list = await page.getOperatorList();
+  return list.fnArray.some((fn) => codes.includes(fn));
 }
 
 function endOf(part) {
