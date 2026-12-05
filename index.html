@@ -2,15 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Lectern</title>
-    <meta
-      name="description"
-      content="Turn a PDF or Word file into a tablet teleprompter. Set the time; the script scrolls from top to bottom."
-    />
+    <meta name="description" content="Turn a PDF or Word file into a tablet teleprompter. Set the time; the script scrolls from top to bottom." />
     <meta name="theme-color" content="#0c0c0e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -21,14 +15,8 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500"
-      rel="stylesheet"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600" rel="stylesheet" />
     <link rel="stylesheet" href="./app.css" />
   </head>
   <body>
@@ -112,6 +100,7 @@
         </div>
       </div>
       <div class="footer">
+        <button class="btn hidden" id="resumeBtn" type="button">Open last script</button>
         <button class="btn primary" id="startBtn" type="button">Start cue</button>
         <div class="row2">
           <button class="btn" id="sampleBtn" type="button">Try a sample</button>
@@ -119,7 +108,6 @@
         </div>
       </div>
     </div>
-
     <div id="reader" class="screen">
       <div class="cue">
         <div class="cue-chrome" id="cueChrome">
@@ -134,13 +122,15 @@
         <div class="count hidden" id="count">3</div>
         <div class="cue-dock" id="cueDock">
           <button class="btn icon" id="restartBtn" type="button" aria-label="Restart">R</button>
+          <button class="btn sm" id="slowerBtn" type="button">Slower</button>
+          <span class="pace" id="paceLabel">1×</span>
+          <button class="btn sm" id="fasterBtn" type="button">Faster</button>
           <button class="btn icon primary" id="playBtn" type="button" aria-label="Play">Play</button>
           <button class="btn icon" id="smallerBtn" type="button" aria-label="Smaller">A-</button>
           <button class="btn icon" id="largerBtn" type="button" aria-label="Larger">A+</button>
         </div>
       </div>
     </div>
-
     <div id="installSheet" class="sheet hidden">
       <div class="panel">
         <div class="grow">
