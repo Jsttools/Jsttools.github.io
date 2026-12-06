@@ -186,6 +186,9 @@ textarea {
 .info a { color: var(--fg); }
 .howto { margin: 0.35rem 0 0; padding-left: 1.2rem; line-height: 1.55; }
 .howto li { margin: 0.35rem 0; }
+.faq { margin: 0.2rem 0 0; }
+.faq dt { margin: 0.75rem 0 0.15rem; font-weight: 500; }
+.faq dd { margin: 0; color: var(--muted); line-height: 1.45; }
 .wallet {
   margin: 0.7rem 0 0; font-size: 0.85rem; line-height: 1.35;
   word-break: break-all; user-select: text;
