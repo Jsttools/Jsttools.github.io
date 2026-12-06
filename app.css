@@ -182,7 +182,9 @@ textarea {
   position: fixed; inset: 0; z-index: 30; background: var(--bg);
   display: flex; flex-direction: column; overflow: auto;
 }
-.info-body { padding: 0.5rem var(--edge-r) var(--edge-b) var(--edge); display: flex; flex-direction: column; gap: 0.75rem; max-width: 36rem; }
+.info-body { padding: 0.5rem var(--edge-r) var(--edge-b) var(--edge); display: flex; flex-direction: column; gap: 0.75rem; max-width: 40rem; font-size: 1.2rem; }
+.info-body .subtle { font-size: 0.85rem; }
+.info-body .version { font-size: 0.85rem; }
 .info a { color: var(--fg); }
 .howto { margin: 0.35rem 0 0; padding-left: 1.2rem; line-height: 1.55; }
 .howto li { margin: 0.35rem 0; }
