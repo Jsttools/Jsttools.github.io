@@ -15,7 +15,7 @@ const state = {
   kind: '',
   words: 0,
   duration: Number(localStorage.getItem('lectern-duration-sec')) || 120,
-  font: Number(localStorage.getItem('lectern-font-size')) || (window.matchMedia('(max-width: 700px)').matches ? 36 : 44),
+  font: 44,
   countdown: localStorage.getItem('lectern-countdown') !== '0',
   wall: localStorage.getItem('lectern-wall') !== '0',
   play: 'idle',
@@ -24,6 +24,52 @@ const state = {
 };
 
 let rateIndex = RATES.indexOf(1);
+
+function cueColumn() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const landscape = w > h;
+  const phone = Math.min(w, h) < 700;
+  if (phone && !landscape) return w * 0.92;
+  if (phone && landscape) return Math.min(w * 0.9, 640);
+  if (landscape) return Math.min(w * 0.72, 760);
+  return Math.min(w * 0.84, 680);
+}
+
+function fittedFont() {
+  const h = window.innerHeight;
+  const landscape = window.innerWidth > h;
+  const phone = Math.min(window.innerWidth, h) < 700;
+  const byWidth = cueColumn() / (phone ? 11 : 13);
+  const byHeight = h / (landscape ? 9 : 12);
+  return clamp(Math.round(Math.min(byWidth, byHeight) / 2) * 2, MIN_FONT, MAX_FONT);
+}
+
+function storedNudge() {
+  const raw = localStorage.getItem('lectern-font-nudge');
+  if (raw != null && raw !== '') return Number(raw) || 0;
+  const saved = Number(localStorage.getItem('lectern-font-size'));
+  if (!saved) return 0;
+  return saved - fittedFont();
+}
+
+function stepFont(dir) {
+  fontNudge = clamp(fontNudge + dir * 2, -36, 36);
+  state.font = clamp(fittedFont() + fontNudge, MIN_FONT, MAX_FONT);
+  fontNudge = state.font - fittedFont();
+  localStorage.setItem('lectern-font-nudge', String(fontNudge));
+  save();
+}
+
+function fitScriptToScreen() {
+  state.font = clamp(fittedFont() + fontNudge, MIN_FONT, MAX_FONT);
+  if ($('reader').classList.contains('on')) {
+    layoutScript();
+    applyProgress(state.progress);
+    return;
+  }
+  renderSetup();
+}
 
 const $ = (id) => document.getElementById(id);
 const splash = $('splash');
@@ -38,6 +84,9 @@ if (splash) {
 }
 const band = Function('a', 'b', 'return a \u0026\u0026 b');
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+let fontNudge = storedNudge();
+localStorage.setItem('lectern-font-nudge', String(fontNudge));
+state.font = clamp(fittedFont() + fontNudge, MIN_FONT, MAX_FONT);
 const clock = (sec) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -260,7 +309,7 @@ async function localize() {
 
 function save() {
   localStorage.setItem('lectern-duration-sec', String(state.duration));
-  localStorage.setItem('lectern-font-size', String(state.font));
+  localStorage.setItem('lectern-font-nudge', String(fontNudge));
   localStorage.setItem('lectern-countdown', state.countdown ? '1' : '0');
 }
 
@@ -456,6 +505,10 @@ function scriptHtml(text) {
 
 function applyFont() {
   scriptEl.style.fontSize = `${state.font}px`;
+  const column = `${Math.round(cueColumn())}px`;
+  scriptEl.style.width = column;
+  const line = document.querySelector('.hairline');
+  if (line) line.style.width = column;
 }
 
 function layoutScript() {
@@ -717,13 +770,11 @@ document.querySelectorAll('[data-dur]').forEach((btn) => {
   });
 });
 $('fontMinus').addEventListener('click', () => {
-  state.font = clamp(state.font - 2, MIN_FONT, MAX_FONT);
-  save();
+  stepFont(-1);
   renderSetup();
 });
 $('fontPlus').addEventListener('click', () => {
-  state.font = clamp(state.font + 2, MIN_FONT, MAX_FONT);
-  save();
+  stepFont(1);
   renderSetup();
 });
 $('countSwitch').addEventListener('click', () => {
@@ -763,15 +814,13 @@ $('restartBtn').addEventListener('click', () => {
 $('slowerBtn').addEventListener('click', () => stepRate(-1));
 $('fasterBtn').addEventListener('click', () => stepRate(1));
 $('smallerBtn').addEventListener('click', () => {
-  state.font = clamp(state.font - 2, MIN_FONT, MAX_FONT);
-  save();
+  stepFont(-1);
   applyFont();
   layoutScript();
   applyProgress(state.progress);
 });
 $('largerBtn').addEventListener('click', () => {
-  state.font = clamp(state.font + 2, MIN_FONT, MAX_FONT);
-  save();
+  stepFont(1);
   applyFont();
   layoutScript();
   applyProgress(state.progress);
@@ -831,12 +880,13 @@ window.addEventListener('keydown', (e) => {
     else play();
   }
 });
-window.addEventListener('resize', () => {
-  if ($('reader').classList.contains('on')) {
-    layoutScript();
-    applyProgress(state.progress);
-  }
-});
+let viewportTimer = 0;
+function onViewport() {
+  clearTimeout(viewportTimer);
+  viewportTimer = setTimeout(fitScriptToScreen, 80);
+}
+window.addEventListener('resize', onViewport);
+window.addEventListener('orientationchange', onViewport);
 
 let drag = null;
 function endDrag(e) {
