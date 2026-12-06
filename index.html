@@ -41,7 +41,7 @@
         </div>
       </header>
       <main class="setup">
-        <section class="card" style="display:flex;flex-direction:column;min-height:16rem;">
+        <section class="card">
           <input id="file" type="file" accept=".pdf,.doc,.docx,.txt,.rtf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden />
           <label id="drop" class="drop" for="file">
             <span class="subtle" id="dropKicker">PDF · DOC · DOCX</span>
@@ -98,7 +98,7 @@
           <p class="error hidden" id="error" role="alert"></p>
         </aside>
       </main>
-      <div id="pasteBox" class="hidden" style="padding:0 1.5rem 0.5rem;">
+      <div id="pasteBox" class="hidden">
         <div class="card">
           <label for="paste">Paste a script if the file is elsewhere</label>
           <textarea id="paste" placeholder="Paste here..."></textarea>
