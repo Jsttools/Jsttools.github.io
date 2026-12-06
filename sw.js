@@ -1,4 +1,4 @@
-const CACHE = "lectern-pages-v27";
+const CACHE = "lectern-pages-v28";
 const ASSETS = ["./", "./index.html", "./app.css", "./app.js", "./extract.js", "./favicon.svg", "./manifest.webmanifest", "./vendor/fonts.css", "./vendor/mammoth.browser.min.js", "./vendor/pdf.min.js", "./vendor/pdf.worker.min.js", "./vendor/fonts/newsreader-italic-latin-ext.woff2", "./vendor/fonts/newsreader-italic-latin.woff2", "./vendor/fonts/newsreader-latin-ext.woff2", "./vendor/fonts/newsreader-latin.woff2", "./vendor/fonts/outfit-latin-ext.woff2", "./vendor/fonts/outfit-latin.woff2"];
 
 self.addEventListener("install", (event) => {

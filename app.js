@@ -607,7 +607,11 @@ function stepRate(dir) {
 
 function setQuiet(on) {
   const cue = document.querySelector('#reader .cue');
-  if (cue) cue.classList.toggle('quiet', on);
+  if (!cue) return;
+  cue.classList.toggle('quiet', on);
+  cue.querySelectorAll('.cue-chrome, .cue-dock').forEach((el) => {
+    el.inert = on;
+  });
 }
 
 function stopCountdown() {
@@ -893,7 +897,7 @@ function endDrag(e) {
   scroller.classList.remove('dragging');
   if (!moved) {
     const cue = scroller.closest('.cue');
-    if (cue) cue.classList.toggle('quiet');
+    if (cue) setQuiet(!cue.classList.contains('quiet'));
     return;
   }
   if (resume) {

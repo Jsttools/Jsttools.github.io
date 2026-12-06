@@ -4,7 +4,7 @@
   --surface-2: #27221c;
   --fg: #f6f1e7;
   --muted: #b3a394;
-  --subtle: #8a7b6c;
+  --subtle: #968676;
   --brass: #c6a36a;
   --accent: #c6a36a;
   --accent-fg: #14110e;
@@ -27,6 +27,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, [role="button"] { cursor: pointer; font-family: inherit; }
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
 button:disabled { opacity: 0.4; cursor: default; }
 .screen { display: none; height: 100dvh; flex-direction: column; overflow: hidden; }
 .screen.on { display: flex; }
@@ -146,14 +150,14 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
   background: linear-gradient(to top, rgba(20, 17, 14, 0.92), rgba(20, 17, 14, 0));
 }
 .dock-btn {
-  border: 0; background: transparent; color: var(--fg); height: 2.25rem; padding: 0 0.45rem;
+  border: 0; background: transparent; color: var(--fg); height: 2.75rem; min-height: 2.75rem; padding: 0 0.45rem;
   font-family: var(--font); font-size: 0.68rem; font-weight: 500; letter-spacing: 0.16em;
   text-transform: uppercase; touch-action: manipulation;
 }
 .dock-btn.type { font-family: var(--display); font-style: italic; letter-spacing: 0; text-transform: none; font-size: 1.05rem; }
 .dock-btn:disabled { opacity: 0.35; }
 .pace {
-  min-width: 5.2rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 5.2rem; height: 2.75rem; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center;
   font-variant-numeric: tabular-nums; color: var(--brass); font-weight: 500;
   font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
 }
@@ -213,9 +217,9 @@ textarea {
 #pasteBox { padding: 0 var(--edge-r) 0.5rem var(--edge); }
 @media (max-width: 700px), (max-height: 500px) {
   .cue-dock { gap: 0 0.15rem; flex-wrap: nowrap; }
-  .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2rem; }
+  .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2.75rem; min-height: 2.75rem; }
   .dock-btn.type { font-size: 0.95rem; }
-  .pace { min-width: 3.6rem; font-size: 0.62rem; letter-spacing: 0.06em; height: 2rem; }
+  .pace { min-width: 3.6rem; font-size: 0.62rem; letter-spacing: 0.06em; height: 2.75rem; min-height: 2.75rem; }
   .cue-chrome { gap: 0.4rem; }
   #fileChip { max-width: 22vw; }
 }
