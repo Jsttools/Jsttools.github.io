@@ -505,10 +505,6 @@ function scriptHtml(text) {
 
 function applyFont() {
   scriptEl.style.fontSize = `${state.font}px`;
-  const column = `${Math.round(cueColumn())}px`;
-  scriptEl.style.width = column;
-  const line = document.querySelector('.hairline');
-  if (line) line.style.width = column;
 }
 
 function layoutScript() {
