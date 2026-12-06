@@ -158,10 +158,10 @@ textarea {
 }
 .switch { width: 3rem; height: 1.75rem; border-radius: 999px; border: 0; background: var(--surface-2); position: relative; }
 .logo-btn {
-  width: 1.75rem; height: 1.75rem; padding: 0; border: 0; background: transparent;
+  height: 1.75rem; padding: 0 0.15rem; border: 0; background: transparent;
   color: var(--fg); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-size: 0.68rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
 }
-.logo-btn .mark { width: 1.75rem; height: 1.75rem; }
 .info {
   position: fixed; inset: 0; z-index: 30; background: var(--bg);
   display: flex; flex-direction: column; overflow: auto;
