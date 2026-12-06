@@ -48,6 +48,10 @@ header.bar {
   margin: 0; font-size: 0.8rem; letter-spacing: 0.22em; text-transform: uppercase;
   color: var(--subtle); font-weight: 500;
 }
+.version {
+  margin: 0; font-size: 0.7rem; letter-spacing: 0.16em;
+  color: var(--subtle); font-weight: 500;
+}
 .title { font-family: var(--display); font-size: 1.35rem; font-style: italic; margin: 0; }
 .kicker { margin: 0; font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--subtle); font-weight: 500; }
 .btn {
