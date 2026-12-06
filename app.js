@@ -15,7 +15,7 @@ const state = {
   kind: '',
   words: 0,
   duration: Number(localStorage.getItem('lectern-duration-sec')) || 120,
-  font: Number(localStorage.getItem('lectern-font-size')) || 44,
+  font: Number(localStorage.getItem('lectern-font-size')) || (window.matchMedia('(max-width: 700px)').matches ? 36 : 44),
   countdown: localStorage.getItem('lectern-countdown') !== '0',
   wall: localStorage.getItem('lectern-wall') !== '0',
   play: 'idle',
@@ -609,8 +609,31 @@ let deferredPrompt = null;
 function isStandalone() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true
   );
+}
+function deviceKind() {
+  const ua = navigator.userAgent || '';
+  const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  if (/iPad/.test(ua) || touchMac) return 'ipad';
+  if (/iPhone|iPod/.test(ua)) return 'iphone';
+  if (/Android/i.test(ua)) return 'android';
+  return 'other';
+}
+function showInstallSteps() {
+  const kind = deviceKind();
+  const titles = {
+    iphone: 'Safari on iPhone',
+    ipad: 'Safari on iPad',
+    android: 'Chrome on an Android phone or tablet',
+    other: 'iPhone, iPad, or Android',
+  };
+  $('installKicker').textContent = titles[kind];
+  ['iphone', 'ipad', 'android', 'other'].forEach((name) => {
+    $('install-' + name).classList.toggle('hidden', name !== kind);
+  });
+  $('installSheet').classList.remove('hidden');
 }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -635,7 +658,7 @@ $('installBtn').addEventListener('click', async () => {
       return;
     }
   }
-  $('installSheet').classList.remove('hidden');
+  showInstallSteps();
 });
 $('closeSheet').addEventListener('click', () => $('installSheet').classList.add('hidden'));
 $('gotIt').addEventListener('click', () => $('installSheet').classList.add('hidden'));
@@ -770,7 +793,11 @@ setInterval(paintWall, 1000);
 let wakeLock = null;
 let wakePending = false;
 function holdWake() {
-  if (!navigator.wakeLock) return;
+  if (!navigator.wakeLock) {
+    const note = $('wakeNote');
+    if (note) note.classList.remove('hidden');
+    return;
+  }
   if (document.visibilityState !== 'visible') return;
   if (wakeLock || wakePending) return;
   wakePending = true;

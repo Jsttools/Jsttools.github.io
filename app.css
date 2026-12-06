@@ -87,6 +87,7 @@ h1 { font-family: var(--display); font-weight: 500; font-size: 2rem; margin: 0.7
   flex-shrink: 0; padding: 0.5rem 1.5rem max(0.85rem, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 0.5rem;
 }
+.wake-note { margin: 0; font-size: 0.85rem; text-align: center; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .presets { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .chip { height: 2.4rem; min-width: 3rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0; background: transparent; color: var(--muted); font-weight: 500; letter-spacing: 0.08em; }
@@ -154,7 +155,7 @@ h1 { font-family: var(--display); font-weight: 500; font-size: 2rem; margin: 0.7
   position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center;
   background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
-.sheet .panel { background: var(--surface); margin: 1rem; padding: 1.4rem; border-radius: 2px; max-width: 28rem; width: 100%; border: 1px solid var(--border); }
+.sheet .panel { background: var(--surface); margin: 1rem; padding: 1.4rem; border-radius: 2px; max-width: 28rem; width: 100%; border: 1px solid var(--border); max-height: min(85dvh, 40rem); overflow: auto; }
 .sheet ol { padding-left: 1.2rem; line-height: 1.55; }
 textarea {
   width: 100%; min-height: 7rem; background: var(--bg); color: var(--fg); border: 0;
@@ -193,3 +194,13 @@ textarea {
 .sizebar { height: 6px; flex: 1; background: var(--surface-2); border-radius: 99px; }
 .sizebar > span { display: block; height: 100%; background: var(--brass); border-radius: 99px; }
 .hidden { display: none !important; }
+@media (max-width: 700px) {
+  .cue-dock { gap: 0 0.15rem; padding-left: 0.35rem; padding-right: 0.35rem; flex-wrap: nowrap; }
+  .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2rem; }
+  .dock-btn.type { font-size: 0.95rem; }
+  .pace { min-width: 3.6rem; font-size: 0.62rem; letter-spacing: 0.06em; height: 2rem; }
+  .script, .hairline { width: min(92vw, 40rem); }
+  .cue-chrome { gap: 0.4rem; padding-left: 0.6rem; padding-right: 0.6rem; }
+  #fileChip { max-width: 22vw; }
+  header.bar { padding-left: 0.85rem; padding-right: 0.85rem; }
+}
