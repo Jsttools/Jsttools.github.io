@@ -2,7 +2,7 @@
    Scope follows wherever this file is served: /Ten-Plagues/ on GitHub Pages.
    Navigations and unhashed files are network-first, then cache.
    Hashed /assets/ files are cache-first. A new sw.js drops every older cache. */
-const VERSION = "plagues-v1";
+const VERSION = "plagues-v2";
 const BASE = new URL(self.registration.scope).pathname;
 const SHELL = [
   BASE,
