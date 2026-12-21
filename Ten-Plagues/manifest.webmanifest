@@ -5,7 +5,7 @@
   "description": "An interactive journey through the ten plagues of Egypt — Exodus 7–12.",
   "lang": "en",
   "dir": "ltr",
-  "start_url": "./",
+  "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
