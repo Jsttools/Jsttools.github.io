@@ -552,10 +552,11 @@ function scriptHtml(text) {
         if (/doctime\s*=/i.test(line)) return html;
         const brace = line.match(/\{([^{}]+)\}/);
         const at = brace ? parseBracketTime(brace[1]) : null;
-        if (at > 0) return `<span class="cue-at" data-at="${at}">${html}</span>`;
+        let body = html;
+        if (at > 0) body = `<span class="cue-at" data-at="${at}">${body}</span>`;
         const mark = line.match(/\[([^[\]]+)\]/);
-        if (!mark) return html;
-        return `<span class="section-mark" data-section="${escapeHtml(mark[1].trim())}">${html}</span>`;
+        if (!mark) return body;
+        return `<span class="section-mark" data-section="${escapeHtml(mark[1].trim())}">${body}</span>`;
       });
       return '<p>' + lines.join('<br>') + '</p>';
     })
