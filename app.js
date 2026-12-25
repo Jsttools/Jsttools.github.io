@@ -629,6 +629,7 @@ function layoutScript() {
     scroller.scrollTop = prev;
   }
   bindSections();
+  buildScrollMap();
   queueLocalize();
 }
 
@@ -649,9 +650,68 @@ function effectiveMs() {
   return durationMs / RATES[rateIndex];
 }
 
+let scrollMap = null;
+function buildScrollMap() {
+  scrollMap = null;
+  if (!state.timed) return;
+  const timed = sectionEls
+    .map((section) => ({ el: section.el, seconds: parseBracketTime(section.label) }))
+    .filter((section) => section.seconds > 0);
+  if (!timed.length) return;
+  const max = maxScroll();
+  const mark = markOffset();
+  const atMark = timed.map((section) => {
+    const top = section.el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    return clamp(top - mark, 0, max);
+  });
+  const sum = timed.reduce((total, section) => total + section.seconds, 0);
+  let timeStart = 0;
+  scrollMap = timed.map((section, index) => {
+    const share = section.seconds / sum;
+    const start = index === 0 ? 0 : atMark[index];
+    const end = index === timed.length - 1 ? max : atMark[index + 1];
+    const piece = {
+      start,
+      end: Math.max(start, end),
+      share,
+      timeStart,
+    };
+    timeStart += share;
+    return piece;
+  });
+}
+
+function scrollForProgress(p) {
+  const max = maxScroll();
+  if (!scrollMap) return max * p;
+  for (let i = 0; i < scrollMap.length; i += 1) {
+    const section = scrollMap[i];
+    const end = section.timeStart + section.share;
+    if (p <= end + 0.0001 || i === scrollMap.length - 1) {
+      const local = section.share ? clamp((p - section.timeStart) / section.share, 0, 1) : 1;
+      return section.start + local * (section.end - section.start);
+    }
+  }
+  return max;
+}
+
+function progressForScroll(top) {
+  const max = maxScroll();
+  if (!scrollMap) return max ? top / max : 0;
+  for (let i = 0; i < scrollMap.length; i += 1) {
+    const section = scrollMap[i];
+    if (top <= section.end + 1 || i === scrollMap.length - 1) {
+      const span = section.end - section.start || 1;
+      const local = clamp((top - section.start) / span, 0, 1);
+      return clamp(section.timeStart + local * section.share, 0, 1);
+    }
+  }
+  return 1;
+}
+
 function applyProgress(p) {
   state.progress = clamp(p, 0, 1);
-  scroller.scrollTop = maxScroll() * state.progress;
+  scroller.scrollTop = scrollForProgress(state.progress);
   const left = Math.ceil((1 - state.progress) * (effectiveMs() / 1000));
   $('remain').textContent = clock(left);
   paintEnds();
@@ -1045,7 +1105,7 @@ scroller.addEventListener('pointermove', (e) => {
   }
   const max = maxScroll();
   const top = clamp(drag.top + delta, 0, max);
-  applyProgress(max ? top / max : 0);
+  applyProgress(progressForScroll(top));
 });
 scroller.addEventListener('pointerup', endDrag);
 scroller.addEventListener('pointercancel', endDrag);
