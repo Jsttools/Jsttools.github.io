@@ -524,6 +524,9 @@ let pausedAccum = 0;
 let pauseBegan = null;
 let durationMs = 0;
 let countTimer = 0;
+let deadline = 0;
+let anchorProgress = 0;
+let anchorWall = 0;
 
 function scriptHtml(text) {
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -571,22 +574,20 @@ function currentSectionLabel() {
   return label;
 }
 
-function syncEndAt() {
-  if (!durationMs) {
-    state.endsAt = 0;
-    return;
-  }
-  const remain = (1 - state.progress) * (effectiveMs() / 1000);
-  state.endsAt = Date.now() + remain * 1000;
-}
-
 function endDate() {
   if (!state.text || !state.duration) return null;
-  if (state.play === 'playing' && state.endsAt) return new Date(state.endsAt);
+  if (deadline && $('reader').classList.contains('on') && state.play !== 'idle') return new Date(deadline);
   const remain = $('reader').classList.contains('on') && durationMs
     ? (1 - state.progress) * (effectiveMs() / 1000)
     : state.duration;
   return new Date(Date.now() + remain * 1000);
+}
+
+function secondsLeft() {
+  if (deadline && $('reader').classList.contains('on') && state.play !== 'idle') {
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  }
+  return Math.max(0, Math.ceil((1 - state.progress) * (effectiveMs() / 1000)));
 }
 
 function paintEnds() {
@@ -605,6 +606,7 @@ function paintEnds() {
       box.classList.remove('hidden');
     } else box.classList.add('hidden');
   });
+  if ($('reader').classList.contains('on')) $('remain').textContent = clock(secondsLeft());
 }
 
 function layoutScript() {
@@ -712,16 +714,21 @@ function progressForScroll(top) {
 function applyProgress(p) {
   state.progress = clamp(p, 0, 1);
   scroller.scrollTop = scrollForProgress(state.progress);
-  const left = Math.ceil((1 - state.progress) * (effectiveMs() / 1000));
-  $('remain').textContent = clock(left);
   paintEnds();
 }
 
-function tick(now) {
+function tick() {
   if (state.play !== 'playing') return;
-  const elapsed = now - startedAt - pausedAccum;
-  applyProgress(elapsed / effectiveMs());
-  if (state.progress >= 1) {
+  const now = Date.now();
+  const span = deadline - anchorWall;
+  let p = 1;
+  if (now < deadline && span > 0) {
+    const t = (now - anchorWall) / span;
+    p = anchorProgress + (1 - anchorProgress) * t;
+  }
+  applyProgress(p);
+  if (state.progress >= 1 || now >= deadline) {
+    applyProgress(1);
     state.play = 'done';
     setText($('playBtn'), 'Play');
     setQuiet(false);
@@ -735,18 +742,25 @@ function play() {
   if (state.play === 'done') {
     startedAt = null;
     pausedAccum = 0;
+    deadline = 0;
     applyProgress(0);
   }
-  if (startedAt == null) startedAt = performance.now();
-  if (pauseBegan != null) {
-    pausedAccum += performance.now() - pauseBegan;
-    pauseBegan = null;
+  if (!deadline) deadline = Date.now() + (1 - state.progress) * effectiveMs();
+  if (Date.now() >= deadline) {
+    applyProgress(1);
+    state.play = 'done';
+    setText($('playBtn'), 'Play');
+    setQuiet(false);
+    return;
   }
+  anchorProgress = state.progress;
+  anchorWall = Date.now();
+  if (startedAt == null) startedAt = performance.now();
+  pauseBegan = null;
   state.play = 'playing';
   setText($('playBtn'), 'Pause');
   setQuiet(true);
   cancelAnimationFrame(raf);
-  syncEndAt();
   raf = requestAnimationFrame(tick);
 }
 
@@ -771,7 +785,6 @@ function retarget(p) {
   pausedAccum = 0;
   startedAt = performance.now() - p * effective;
   pauseBegan = state.play === 'paused' ? performance.now() : null;
-  if (state.play === 'playing') syncEndAt();
 }
 
 function stepRate(dir) {
@@ -780,6 +793,11 @@ function stepRate(dir) {
   const p = state.progress;
   rateIndex = next;
   if (startedAt != null) retarget(p);
+  if (deadline && state.play !== 'idle') {
+    deadline = Date.now() + (1 - state.progress) * effectiveMs();
+    anchorProgress = state.progress;
+    anchorWall = Date.now();
+  }
   paintPace();
   if (durationMs) applyProgress(p);
 }
@@ -818,6 +836,9 @@ function startCue() {
   pausedAccum = 0;
   pauseBegan = null;
   durationMs = state.duration * 1000;
+  deadline = Date.now() + durationMs;
+  anchorProgress = 0;
+  anchorWall = Date.now();
   applyProgress(0);
   if (state.countdown) {
     state.play = 'countdown';
@@ -977,6 +998,7 @@ $('backBtn').addEventListener('click', () => {
   stopCountdown();
   cancelAnimationFrame(raf);
   state.play = 'idle';
+  deadline = 0;
   show('setup');
 });
 $('playBtn').addEventListener('click', () => {
@@ -984,9 +1006,11 @@ $('playBtn').addEventListener('click', () => {
   else play();
 });
 $('restartBtn').addEventListener('click', () => {
-  startedAt = performance.now();
+  stopCountdown();
+  if (state.play === 'done' || !deadline || Date.now() >= deadline) deadline = 0;
   pausedAccum = 0;
   pauseBegan = null;
+  startedAt = null;
   applyProgress(0);
   play();
 });
