@@ -114,14 +114,14 @@ function parseBracketTime(raw) {
 
 function cueTiming(text) {
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  const first = normalized.split('\n')[0] || '';
-  const firstMatch = first.match(/\[([^[\]]+)\]/);
-  const seconds = firstMatch ? parseBracketTime(firstMatch[1]) : null;
+  const doc = normalized.match(/doctime\s*=\s*\[([^[\]]+)\]/i);
+  const seconds = doc ? parseBracketTime(doc[1]) : null;
   const labels = [];
   const re = /\[([^[\]]+)\]/g;
   let match = re.exec(normalized);
   while (match) {
-    labels.push(match[1].trim());
+    const before = normalized.slice(Math.max(0, match.index - 16), match.index);
+    if (!/doctime\s*=\s*$/i.test(before)) labels.push(match[1].trim());
     match = re.exec(normalized);
   }
   return { seconds, labels };
@@ -531,8 +531,9 @@ function scriptHtml(text) {
   return blocks
     .map((block) => {
       const lines = block.split('\n').map((line) => {
-        const mark = line.match(/\[([^[\]]+)\]/);
         const html = escapeHtml(line);
+        if (/doctime\s*=/i.test(line)) return html;
+        const mark = line.match(/\[([^[\]]+)\]/);
         if (!mark) return html;
         return `<span class="section-mark" data-section="${escapeHtml(mark[1].trim())}">${html}</span>`;
       });
