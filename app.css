@@ -137,9 +137,13 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
 #fileChip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
 .bar-end { display: flex; align-items: center; gap: 0.75rem; }
 .wall { display: flex; align-items: center; gap: 0.55rem; flex-shrink: 0; }
-.wall time {
+.wall time, .end-read {
   font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: 0.01em;
-  min-width: 4.5rem; text-align: right;
+  font-size: 1rem;
+}
+.wall time { min-width: 4.5rem; text-align: right; }
+.end-read {
+  display: flex; align-items: baseline; gap: 0.45rem; white-space: nowrap;
 }
 .cue-chrome, .cue-dock { transition: opacity 0.45s ease; }
 .cue.quiet .cue-chrome, .cue.quiet .cue-dock { opacity: 0; pointer-events: none; }
@@ -216,6 +220,17 @@ textarea {
 .hidden { display: none !important; }
 #pasteBox { padding: 0 var(--edge-r) 0.5rem var(--edge); }
 @media (max-width: 700px), (max-height: 500px) {
+  header.bar { position: relative; }
+  .end-read {
+    position: absolute;
+    top: calc(100% - 0.1rem);
+    right: var(--edge-r);
+    z-index: 5;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.05rem;
+    pointer-events: none;
+  }
   .cue-dock { gap: 0 0.15rem; flex-wrap: nowrap; }
   .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2.75rem; min-height: 2.75rem; }
   .dock-btn.type { font-size: 0.95rem; }
@@ -225,7 +240,7 @@ textarea {
 }
 @media (max-width: 420px) {
   .kicker { display: none; }
-  .wall time { min-width: 3.4rem; font-size: 0.9rem; }
+  .wall time, .end-read { min-width: 0; font-size: 0.9rem; }
   #installBtn { padding: 0 0.45rem; }
 }
 @media (orientation: landscape) and (max-height: 500px) {

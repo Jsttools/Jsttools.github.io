@@ -21,6 +21,9 @@ const state = {
   play: 'idle',
   progress: 0,
   recent: [],
+  timed: false,
+  endsAt: 0,
+  sectionLabels: [],
 };
 
 let rateIndex = RATES.indexOf(1);
@@ -93,6 +96,36 @@ const clock = (sec) => {
 };
 const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 const durationForWords = (count) => clamp((count / BASE_WPM) * 60, MIN_DUR, MAX_DUR);
+
+function parseBracketTime(raw) {
+  const s = String(raw || '').trim();
+  const hms = s.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);
+  if (hms) return Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]);
+  const ms = s.match(/^(\d+):(\d{1,2})$/);
+  if (ms) return Number(ms[1]) * 60 + Number(ms[2]);
+  const unit = s.match(/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)?$/i);
+  if (!unit) return null;
+  const n = Number(unit[1]);
+  const u = (unit[2] || 'm').toLowerCase();
+  if (u.startsWith('h')) return Math.round(n * 3600);
+  if (u.startsWith('s')) return Math.round(n);
+  return Math.round(n * 60);
+}
+
+function cueTiming(text) {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const first = normalized.split('\n')[0] || '';
+  const firstMatch = first.match(/\[([^[\]]+)\]/);
+  const seconds = firstMatch ? parseBracketTime(firstMatch[1]) : null;
+  const labels = [];
+  const re = /\[([^[\]]+)\]/g;
+  let match = re.exec(normalized);
+  while (match) {
+    labels.push(match[1].trim());
+    match = re.exec(normalized);
+  }
+  return { seconds, labels };
+}
 const readingWpm = () => {
   const rate = RATES[rateIndex];
   if (!state.words || !state.duration) return Math.round(BASE_WPM * rate);
@@ -440,6 +473,7 @@ function renderSetup() {
     });
     presets.appendChild(b);
   }
+  paintEnds();
   queueLocalize();
 }
 
@@ -462,6 +496,7 @@ function paintWall() {
     sw.dataset.ariaEn = label;
     sw.setAttribute('aria-label', tx(label));
   });
+  paintEnds();
 }
 
 function show(which) {
@@ -479,7 +514,11 @@ function loadDocument(name, text, kind) {
   state.fileName = name;
   state.kind = kind;
   state.words = words(trimmed);
-  state.duration = durationForWords(state.words);
+  const timing = cueTiming(trimmed);
+  state.sectionLabels = timing.labels;
+  state.timed = timing.seconds != null && timing.seconds > 0;
+  state.endsAt = 0;
+  state.duration = state.timed ? clamp(Math.round(timing.seconds), MIN_DUR, MAX_DUR) : durationForWords(state.words);
   save();
   setError('');
   rememberScript();
@@ -499,7 +538,15 @@ function scriptHtml(text) {
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const blocks = normalized.split(/\n{2,}/).filter((block) => block.length);
   return blocks
-    .map((block) => '<p>' + block.split('\n').map((line) => escapeHtml(line)).join('<br>') + '</p>')
+    .map((block) => {
+      const lines = block.split('\n').map((line) => {
+        const mark = line.match(/\[([^[\]]+)\]/);
+        const html = escapeHtml(line);
+        if (!mark) return html;
+        return `<span class="section-mark" data-section="${escapeHtml(mark[1].trim())}">${html}</span>`;
+      });
+      return '<p>' + lines.join('<br>') + '</p>';
+    })
     .join('');
 }
 
@@ -507,12 +554,91 @@ function applyFont() {
   scriptEl.style.fontSize = `${state.font}px`;
 }
 
+function markOffset() {
+  const cue = scroller.closest('.cue');
+  const line = cue && cue.querySelector('.hairline');
+  if (!line || !cue) return scroller.clientHeight * 0.32;
+  return line.getBoundingClientRect().top - cue.getBoundingClientRect().top;
+}
+
+let sectionEls = [];
+function bindSections() {
+  sectionEls = [...scriptEl.querySelectorAll('.section-mark')].map((el) => ({
+    label: el.dataset.section,
+    el,
+  }));
+}
+
+function currentSectionLabel() {
+  if (!$('reader').classList.contains('on') || !sectionEls.length) return state.sectionLabels[0] || '';
+  const mark = scroller.getBoundingClientRect().top + markOffset();
+  let label = sectionEls[0].label;
+  for (const section of sectionEls) {
+    if (section.el.getBoundingClientRect().top <= mark + 8) label = section.label;
+  }
+  return label;
+}
+
+function syncEndAt() {
+  if (!state.timed || !durationMs) {
+    state.endsAt = 0;
+    return;
+  }
+  const remain = (1 - state.progress) * (effectiveMs() / 1000);
+  state.endsAt = Date.now() + remain * 1000;
+}
+
+function endDate() {
+  if (!state.timed) return null;
+  if (state.play === 'playing' && state.endsAt) return new Date(state.endsAt);
+  const remain = $('reader').classList.contains('on') && durationMs
+    ? (1 - state.progress) * (effectiveMs() / 1000)
+    : state.duration;
+  return new Date(Date.now() + remain * 1000);
+}
+
+function paintEnds() {
+  const show = state.timed || state.sectionLabels.length > 0;
+  const label = show ? currentSectionLabel() : '';
+  const end = endDate();
+  document.querySelectorAll('.end-read').forEach((box) => {
+    box.classList.toggle('hidden', !show);
+    const section = box.querySelector('.section-time');
+    const val = box.querySelector('.section-val');
+    if (label) {
+      val.textContent = label;
+      section.classList.remove('hidden');
+    } else section.classList.add('hidden');
+    const time = box.querySelector('.end-time');
+    if (end) {
+      time.textContent = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      time.classList.remove('hidden');
+    } else time.classList.add('hidden');
+  });
+}
+
 function layoutScript() {
   scriptEl.innerHTML = scriptHtml(state.text);
   applyFont();
   const h = scroller.clientHeight;
-  scriptEl.style.paddingTop = `${Math.round(h * 0.32)}px`;
-  scriptEl.style.paddingBottom = `${Math.round(h * 0.55)}px`;
+  const mark = markOffset();
+  scriptEl.style.paddingTop = `${Math.round(mark)}px`;
+  scriptEl.style.paddingBottom = `${Math.round(h)}px`;
+  if (h) {
+    const max = Math.max(0, scroller.scrollHeight - h);
+    const prev = scroller.scrollTop;
+    scroller.scrollTop = max;
+    const range = document.createRange();
+    range.selectNodeContents(scriptEl);
+    const rects = [...range.getClientRects()].filter((r) => r.height > 0 && r.width > 0);
+    const last = rects.length ? rects[rects.length - 1].top : null;
+    if (last != null) {
+      const top = last - scroller.getBoundingClientRect().top;
+      scriptEl.style.paddingBottom = `${Math.round(Math.max(0, h + (top - mark)))}px`;
+    }
+    scroller.scrollTop = prev;
+  }
+  bindSections();
   queueLocalize();
 }
 
@@ -538,6 +664,7 @@ function applyProgress(p) {
   scroller.scrollTop = maxScroll() * state.progress;
   const left = Math.ceil((1 - state.progress) * (effectiveMs() / 1000));
   $('remain').textContent = clock(left);
+  paintEnds();
 }
 
 function tick(now) {
@@ -569,6 +696,7 @@ function play() {
   setText($('playBtn'), 'Pause');
   setQuiet(true);
   cancelAnimationFrame(raf);
+  syncEndAt();
   raf = requestAnimationFrame(tick);
 }
 
@@ -593,6 +721,7 @@ function retarget(p) {
   pausedAccum = 0;
   startedAt = performance.now() - p * effective;
   pauseBegan = state.play === 'paused' ? performance.now() : null;
+  if (state.play === 'playing') syncEndAt();
 }
 
 function stepRate(dir) {
