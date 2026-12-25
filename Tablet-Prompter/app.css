@@ -138,16 +138,16 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
   min-width: 0; flex: 1; padding: 0;
 }
 .cue-times {
-  display: flex; align-items: baseline; gap: 0.7em; flex-shrink: 1; min-width: 0;
+  display: none;
+  align-items: baseline; gap: 0.7em; flex-shrink: 1; min-width: 0;
   font-variant-numeric: tabular-nums; font-weight: 500; font-size: 1rem;
   pointer-events: none; white-space: nowrap; overflow: hidden;
 }
-.cue-times .t-k { display: none; }
-.cue-times .t-section { display: none; }
 .cue.times-on .cue-times {
+  display: flex;
   position: absolute; top: 0; left: 0; right: 0; z-index: 6;
   padding: max(0.4rem, env(safe-area-inset-top)) 5.5rem 0.55em var(--edge);
-  background: linear-gradient(to bottom, rgba(20, 17, 14, 0.96) 78%, rgba(20, 17, 14, 0));
+  background: rgba(20, 17, 14, 0.8);
   flex-wrap: wrap; overflow: visible; gap: 0.4em 1.5em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
@@ -259,14 +259,11 @@ textarea {
     gap: 0.05rem;
     pointer-events: none;
   }
-  .cue-times {
-    position: absolute;
-    top: calc(100% - 0.1rem);
-    right: var(--edge-r);
+  .cue.times-on .cue-times {
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.05rem;
-    font-size: 0.9rem;
+    gap: 0.15em 1.5em;
+    padding-right: 4.5rem;
   }
   .cue-dock { gap: 0 0.15rem; flex-wrap: nowrap; }
   .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2.75rem; min-height: 2.75rem; }
