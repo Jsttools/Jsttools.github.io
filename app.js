@@ -483,18 +483,9 @@ function wallText() {
 }
 
 function paintWall() {
-  const on = state.wall;
-  const label = on ? 'Hide the time' : 'Show the time';
   const text = wallText();
-  document.querySelectorAll('.wall').forEach((box) => {
-    const time = box.querySelector('time');
-    const sw = box.querySelector('button');
+  document.querySelectorAll('.wall-time').forEach((time) => {
     time.textContent = text;
-    time.classList.toggle('hidden', !on);
-    sw.classList.toggle('on', on);
-    sw.setAttribute('aria-checked', String(on));
-    sw.dataset.ariaEn = label;
-    sw.setAttribute('aria-label', tx(label));
   });
   paintEnds();
 }
@@ -580,7 +571,7 @@ function currentSectionLabel() {
 }
 
 function syncEndAt() {
-  if (!state.timed || !durationMs) {
+  if (!durationMs) {
     state.endsAt = 0;
     return;
   }
@@ -589,7 +580,7 @@ function syncEndAt() {
 }
 
 function endDate() {
-  if (!state.timed) return null;
+  if (!state.text || !state.duration) return null;
   if (state.play === 'playing' && state.endsAt) return new Date(state.endsAt);
   const remain = $('reader').classList.contains('on') && durationMs
     ? (1 - state.progress) * (effectiveMs() / 1000)
@@ -598,11 +589,9 @@ function endDate() {
 }
 
 function paintEnds() {
-  const show = state.timed || state.sectionLabels.length > 0;
-  const label = show ? currentSectionLabel() : '';
+  const label = currentSectionLabel();
   const end = endDate();
   document.querySelectorAll('.end-read').forEach((box) => {
-    box.classList.toggle('hidden', !show);
     const section = box.querySelector('.section-time');
     const val = box.querySelector('.section-val');
     if (label) {
@@ -612,8 +601,8 @@ function paintEnds() {
     const time = box.querySelector('.end-time');
     if (end) {
       time.textContent = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      time.classList.remove('hidden');
-    } else time.classList.add('hidden');
+      box.classList.remove('hidden');
+    } else box.classList.add('hidden');
   });
 }
 
@@ -738,7 +727,7 @@ function setQuiet(on) {
   const cue = document.querySelector('#reader .cue');
   if (!cue) return;
   cue.classList.toggle('quiet', on);
-  cue.querySelectorAll('.cue-chrome, .cue-dock').forEach((el) => {
+  cue.querySelectorAll('.cue-chrome, .cue-dock, .cue-help').forEach((el) => {
     el.inert = on;
   });
 }
@@ -953,13 +942,6 @@ $('largerBtn').addEventListener('click', () => {
   applyFont();
   layoutScript();
   applyProgress(state.progress);
-});
-document.querySelectorAll('.wall-switch').forEach((sw) => {
-  sw.addEventListener('click', () => {
-    state.wall = !state.wall;
-    localStorage.setItem('lectern-wall', state.wall ? '1' : '0');
-    paintWall();
-  });
 });
 document.querySelectorAll('.logo-btn').forEach((btn) => {
   btn.addEventListener('click', () => $('infoPage').classList.remove('hidden'));

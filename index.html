@@ -38,7 +38,6 @@
               <time class="end-time notranslate"></time>
             </span>
             <time class="wall-time">--:--</time>
-            <button class="switch wall-switch" type="button" role="switch" aria-checked="true" aria-label="Hide the time"><i></i></button>
             <button class="logo-btn" type="button" aria-label="Help">Help</button>
           </div>
           <button class="btn sm" id="installBtn" type="button">Install</button>
@@ -122,21 +121,22 @@
     </div>
     <div id="reader" class="screen">
       <div class="cue">
-        <div class="cue-chrome" id="cueChrome">
-          <button class="btn sm" id="backBtn" type="button">Back</button>
-          <div class="cue-mid">
-            <span class="muted" id="remain">2:00</span>
-            <span class="muted notranslate" id="fileChip"></span>
+        <div class="cue-top">
+          <div class="cue-chrome" id="cueChrome">
+            <button class="btn sm" id="backBtn" type="button">Back</button>
+            <div class="cue-mid">
+              <span class="muted notranslate" id="fileChip"></span>
+            </div>
           </div>
-          <div class="wall">
+          <div class="cue-times">
             <span class="end-read hidden">
               <span class="section-time hidden"><span>section = </span><span class="section-val notranslate"></span></span>
               <time class="end-time notranslate"></time>
             </span>
+            <span id="remain">2:00</span>
             <time class="wall-time">--:--</time>
-            <button class="switch wall-switch" type="button" role="switch" aria-checked="true" aria-label="Hide the time"><i></i></button>
-            <button class="logo-btn" type="button" aria-label="Help">Help</button>
           </div>
+          <button class="logo-btn cue-help" type="button" aria-label="Help">Help</button>
         </div>
         <div class="hairline"></div>
         <div class="scroller" id="scroller">
