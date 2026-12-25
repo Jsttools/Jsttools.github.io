@@ -565,6 +565,8 @@ function scriptHtml(text) {
 
 function applyFont() {
   scriptEl.style.fontSize = `${state.font}px`;
+  const times = $('cueTimes');
+  if (times) times.style.fontSize = `${state.font}px`;
 }
 
 function markOffset() {
@@ -611,19 +613,18 @@ function secondsLeft() {
 function paintEnds() {
   const label = currentSectionLabel();
   const end = endDate();
-  document.querySelectorAll('.end-read').forEach((box) => {
-    const section = box.querySelector('.section-time');
-    const val = box.querySelector('.section-val');
+  const section = document.querySelector('#reader .t-section');
+  const val = document.querySelector('#reader .section-val');
+  if (section && val) {
     if (label) {
       val.textContent = label;
       section.classList.remove('hidden');
     } else section.classList.add('hidden');
-    const time = box.querySelector('.end-time');
-    if (end) {
-      time.textContent = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      box.classList.remove('hidden');
-    } else box.classList.add('hidden');
-  });
+  }
+  const endTime = document.querySelector('#reader .end-time');
+  if (endTime) {
+    endTime.textContent = end ? end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '--:--';
+  }
   if ($('reader').classList.contains('on')) $('remain').textContent = clock(secondsLeft());
 }
 
@@ -887,6 +888,9 @@ function startCue() {
   stopCountdown();
   show('reader');
   setQuiet(false);
+  const cue = document.querySelector('#reader .cue');
+  if (cue) cue.classList.toggle('times-on', state.wall);
+  $('timesToggle').setAttribute('aria-pressed', String(state.wall));
   $('fileChip').textContent = state.fileName;
   rateIndex = RATES.indexOf(1);
   paintPace();
@@ -1088,7 +1092,17 @@ $('largerBtn').addEventListener('click', () => {
   applyProgress(state.progress);
 });
 document.querySelectorAll('.logo-btn').forEach((btn) => {
+  if (btn.id === 'timesToggle') return;
   btn.addEventListener('click', () => $('infoPage').classList.remove('hidden'));
+});
+$('timesToggle').addEventListener('click', () => {
+  const cue = document.querySelector('#reader .cue');
+  const on = !cue.classList.contains('times-on');
+  cue.classList.toggle('times-on', on);
+  $('timesToggle').setAttribute('aria-pressed', String(on));
+  state.wall = on;
+  localStorage.setItem('lectern-wall', on ? '1' : '0');
+  applyFont();
 });
 $('closeInfo').addEventListener('click', () => $('infoPage').classList.add('hidden'));
 paintWall();
