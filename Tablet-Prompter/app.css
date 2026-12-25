@@ -146,16 +146,17 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
 .cue.times-on .cue-times {
   display: flex;
   position: absolute; top: 0; left: 0; right: 0; z-index: 6;
-  padding: max(0.4rem, env(safe-area-inset-top)) 5.5rem 0.55em var(--edge);
+  padding: max(0.4rem, env(safe-area-inset-top)) var(--edge-r) 0.55em 5.5rem;
   background: rgba(20, 17, 14, 0.8);
   flex-wrap: wrap; overflow: visible; gap: 0.4em 1.5em;
+  justify-content: flex-end;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 .cue.times-on .cue-times .t-k { display: inline; color: var(--brass); font-weight: 500; }
 .cue.times-on .cue-times .t-section { display: inline; }
 .cue.times-on .cue-times .t-section.hidden { display: none; }
 #timesToggle { position: relative; z-index: 7; pointer-events: auto; }
-.cue.times-on #timesToggle { position: absolute; top: max(0.35rem, env(safe-area-inset-top)); right: var(--edge-r); color: var(--brass); }
+.cue.times-on #timesToggle { position: absolute; top: max(0.35rem, env(safe-area-inset-top)); left: var(--edge); color: var(--brass); }
 .cue.times-on .cue-top { min-height: 0; }
 .cue.times-on .cue-chrome, .cue.times-on .cue-help { opacity: 0; pointer-events: none; }
 .cue-help { flex-shrink: 0; }
@@ -261,9 +262,10 @@ textarea {
   }
   .cue.times-on .cue-times {
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 0.15em 1.5em;
-    padding-right: 4.5rem;
+    padding-left: 4.5rem;
+    justify-content: flex-start;
   }
   .cue-dock { gap: 0 0.15rem; flex-wrap: nowrap; }
   .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2.75rem; min-height: 2.75rem; }
