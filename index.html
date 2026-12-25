@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Lectern Tablet-Prompter</title>
-    <meta name="description" content="Lectern Tablet-Prompter. Turn a PDF or Word file into a scrolling cue on a tablet." />
+    <title>Tablet-Prompter</title>
+    <meta name="description" content="Tablet-Prompter. Turn a PDF or Word file into a scrolling cue on a tablet." />
     <meta name="theme-color" content="#14110e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Lectern" />
+    <meta name="apple-mobile-web-app-title" content="Tablet-Prompter" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -18,7 +18,7 @@
   </head>
   <body>
     <div id="splash" class="splash">
-      <p class="splash-name">Lectern Tablet-Prompter</p>
+      <p class="splash-name">Tablet-Prompter</p>
       <span class="splash-rule" aria-hidden="true"></span>
       <p class="splash-by">by JS</p>
       <p class="version notranslate">version 1.47</p>
@@ -27,8 +27,8 @@
       <header class="bar">
         <div class="brand">
           <div>
-            <p class="title">Lectern</p>
-            <p class="kicker">Tablet-Prompter</p>
+            <p class="title">Tablet-Prompter</p>
+            <p class="kicker">by JS</p>
           </div>
         </div>
         <div class="bar-end">
@@ -160,7 +160,7 @@
       <div class="panel">
         <div class="grow">
           <div>
-            <p class="title" style="font-style:normal;">Install Lectern</p>
+            <p class="title" style="font-style:normal;">Install Tablet-Prompter</p>
             <p class="muted" id="installKicker" style="margin:0.3rem 0 0;"></p>
           </div>
           <button class="btn ghost sm" id="closeSheet" type="button" aria-label="Close">X</button>
@@ -170,7 +170,7 @@
             <li>Open this page in Safari, not inside another app.</li>
             <li>Tap the Share button at the bottom of the screen.</li>
             <li>Tap <strong>Add to Home Screen</strong>.</li>
-            <li>Tap <strong>Add</strong>. Lectern opens full screen from the home screen.</li>
+            <li>Tap <strong>Add</strong>. Tablet-Prompter opens full screen from the home screen.</li>
           </ol>
         </div>
         <div id="install-ipad" class="hidden">
@@ -178,7 +178,7 @@
             <li>Open this page in Safari, not inside another app.</li>
             <li>Tap the Share button at the top of Safari.</li>
             <li>Tap <strong>Add to Home Screen</strong>.</li>
-            <li>Tap <strong>Add</strong>. Lectern opens full screen from the home screen.</li>
+            <li>Tap <strong>Add</strong>. Tablet-Prompter opens full screen from the home screen.</li>
           </ol>
         </div>
         <div id="install-android" class="hidden">
@@ -186,7 +186,7 @@
             <li>Open this page in Chrome, not inside another app.</li>
             <li>Tap the three-dot menu in the top-right corner.</li>
             <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-            <li>Confirm. Lectern opens full screen from the home screen.</li>
+            <li>Confirm. Tablet-Prompter opens full screen from the home screen.</li>
           </ol>
         </div>
         <div id="install-other" class="hidden">
@@ -209,8 +209,8 @@
     <div id="infoPage" class="info hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
       <header class="bar">
         <div>
-          <p class="title" id="infoTitle">Lectern</p>
-          <p class="kicker">Tablet-Prompter</p>
+          <p class="title" id="infoTitle">Tablet-Prompter</p>
+          <p class="kicker">by JS</p>
         </div>
         <button class="btn sm" id="closeInfo" type="button">Close</button>
       </header>
@@ -223,12 +223,12 @@
             <li>Tap Start cue. Read the line on the mark.</li>
             <li>Tap the script to show or hide the controls. Drag the words to move through them.</li>
           </ol>
-          <p>Add the timings to your Word or PDF document before you import it. Lectern reads them from the file.</p>
+          <p>Add the timings to your Word or PDF document before you import it. Tablet-Prompter reads them from the file.</p>
           <p class="subtle" style="margin-top:1.1rem;">Set the length</p>
           <p>Put <span class="code notranslate">doctime=[ ]</span> in the script to set the length of the whole cue. The time inside the brackets is added to the clock. That is the end time. The last line reaches the mark at that time.</p>
           <pre class="example notranslate">doctime=[12:00]</pre>
           <p class="subtle">Square brackets: section times</p>
-          <p>Square brackets mark how long a section takes. They share the overall <span class="code notranslate">doctime</span>. If they do not add up exactly, Lectern keeps their proportions and fits them in. The cue still ends on time.</p>
+          <p>Square brackets mark how long a section takes. They share the overall <span class="code notranslate">doctime</span>. If they do not add up exactly, Tablet-Prompter keeps their proportions and fits them in. The cue still ends on time.</p>
           <pre class="example notranslate">doctime=[10:00]
 
 [2:00]
@@ -248,12 +248,12 @@ Five minutes in, this line is on the mark.
 Twenty-three minutes in, this line is on the mark.</pre>
           <p>The first marked line arrives at 5 minutes. The second arrives at 23 minutes.</p>
           <p class="subtle">While reading</p>
-          <p>Use slower and faster to change pace. Pause if you need a breath. If you stop or pull back, Lectern speeds up so the last line still arrives at the end time. The clock and the end time stay visible.</p>
+          <p>Use slower and faster to change pace. Pause if you need a breath. If you stop or pull back, Tablet-Prompter speeds up so the last line still arrives at the end time. The clock and the end time stay visible.</p>
         </section>
         <section class="card">
           <p class="subtle">Questions</p>
           <dl class="faq">
-            <dt>What does Lectern do?</dt>
+            <dt>What does Tablet-Prompter do?</dt>
             <dd>It turns a PDF, a Word file, or pasted words into a scrolling cue. You read the line on the mark.</dd>
             <dt>Does my script leave this device?</dt>
             <dd>No. The file is read here and is not uploaded. The last three scripts stay on this phone or tablet. A language change sends the app’s labels to Google Translate, not the script.</dd>
@@ -262,7 +262,7 @@ Twenty-three minutes in, this line is on the mark.</pre>
             <dt>Does it work on iPhone and Android?</dt>
             <dd>Yes, in the browser, on a phone or a tablet. Tap Install and follow the steps for that device.</dd>
             <dt>How do I remove it?</dt>
-            <dd>Press and hold the Lectern icon, then remove it. To delete the saved scripts as well, clear the website data for this site in the browser.</dd>
+            <dd>Press and hold the Tablet-Prompter icon, then remove it. To delete the saved scripts as well, clear the website data for this site in the browser.</dd>
             <dt>Why did the PDF not become words?</dt>
             <dd>If the PDF is only a scan, there is no text to read. Use a file with real text, or paste the words.</dd>
             <dt>Can I change the pace while I read?</dt>
@@ -278,7 +278,7 @@ Twenty-three minutes in, this line is on the mark.</pre>
         </section>
         <section class="card">
           <p class="subtle">Donate</p>
-          <p class="muted">Lectern is free, There is no payment required</p>
+          <p class="muted">Tablet-Prompter is free, There is no payment required</p>
           <p><a href="https://checkout.revolut.com/pay/770b0ed9-0520-4531-92ff-6ded19d485b3" target="_blank" rel="noopener">Contributions and Donations welcome</a></p>
           <p class="wallet notranslate"><span>BTC</span>bc1quqjnk7jcte93stpt5gm28v79j0nw3qhwjrxtgn</p>
           <p class="wallet notranslate"><span>SOL</span>6HPkyP3wzRWsxhtHZTkNvev9SG98hmWZ6YzFzY55yVJ5</p>
