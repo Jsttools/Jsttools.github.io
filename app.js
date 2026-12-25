@@ -112,6 +112,18 @@ function parseBracketTime(raw) {
   return Math.round(n * 60);
 }
 
+function latestBrace(text) {
+  let latest = 0;
+  const re = /\{([^{}]+)\}/g;
+  let match = re.exec(text);
+  while (match) {
+    const seconds = parseBracketTime(match[1]);
+    if (seconds > latest) latest = seconds;
+    match = re.exec(text);
+  }
+  return latest;
+}
+
 function cueTiming(text) {
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const doc = normalized.match(/doctime\s*=\s*\[([^[\]]+)\]/i);
@@ -510,6 +522,8 @@ function loadDocument(name, text, kind) {
   state.timed = timing.seconds != null && timing.seconds > 0;
   state.endsAt = 0;
   state.duration = state.timed ? clamp(Math.round(timing.seconds), MIN_DUR, MAX_DUR) : durationForWords(state.words);
+  const braceEnd = latestBrace(trimmed);
+  if (!state.timed && braceEnd > state.duration) state.duration = clamp(braceEnd, MIN_DUR, MAX_DUR);
   save();
   setError('');
   rememberScript();
@@ -536,6 +550,9 @@ function scriptHtml(text) {
       const lines = block.split('\n').map((line) => {
         const html = escapeHtml(line);
         if (/doctime\s*=/i.test(line)) return html;
+        const brace = line.match(/\{([^{}]+)\}/);
+        const at = brace ? parseBracketTime(brace[1]) : null;
+        if (at > 0) return `<span class="cue-at" data-at="${at}">${html}</span>`;
         const mark = line.match(/\[([^[\]]+)\]/);
         if (!mark) return html;
         return `<span class="section-mark" data-section="${escapeHtml(mark[1].trim())}">${html}</span>`;
@@ -653,8 +670,49 @@ function effectiveMs() {
 }
 
 let scrollMap = null;
+function lineScroll(el) {
+  const max = maxScroll();
+  const mark = markOffset();
+  const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  return clamp(top - mark, 0, max);
+}
+
+function buildBraceMap(braces) {
+  const max = maxScroll();
+  const points = [{ t: 0, scroll: 0 }];
+  let lastT = 0;
+  let lastScroll = 0;
+  for (const brace of braces) {
+    const t = clamp(brace.seconds / state.duration, 0, 1);
+    if (t <= lastT + 0.0001) continue;
+    const scroll = Math.max(lineScroll(brace.el), lastScroll);
+    points.push({ t, scroll });
+    lastT = t;
+    lastScroll = scroll;
+  }
+  if (lastT < 0.999) points.push({ t: 1, scroll: max });
+  scrollMap = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const from = points[i];
+    const to = points[i + 1];
+    scrollMap.push({
+      start: from.scroll,
+      end: Math.max(from.scroll, to.scroll),
+      timeStart: from.t,
+      share: to.t - from.t,
+    });
+  }
+}
+
 function buildScrollMap() {
   scrollMap = null;
+  const braces = [...scriptEl.querySelectorAll('.cue-at')]
+    .map((el) => ({ el, seconds: Number(el.dataset.at) }))
+    .filter((brace) => brace.seconds > 0);
+  if (braces.length && state.duration > 0) {
+    buildBraceMap(braces);
+    return;
+  }
   if (!state.timed) return;
   const timed = sectionEls
     .map((section) => ({ el: section.el, seconds: parseBracketTime(section.label) }))
