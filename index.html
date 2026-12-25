@@ -220,11 +220,34 @@
           <p class="subtle">How to</p>
           <ol class="howto">
             <li>Open a PDF or Word file, or paste the words.</li>
-            <li>The time starts at 150 words a minute. Change it if you speak faster or slower.</li>
             <li>Tap Start cue. Read the line on the mark.</li>
-            <li>Slower and Faster change the pace. Drag the words to move through them.</li>
-            <li>Tap Help for language, contact, and this page.</li>
+            <li>Tap the script to show or hide the controls. Drag the words to move through them.</li>
           </ol>
+          <p class="subtle" style="margin-top:1.1rem;">Set the length</p>
+          <p>Put <span class="code notranslate">doctime=[ ]</span> in the script to set the length of the whole cue. The time inside the brackets is added to the clock. That is the end time. The last line reaches the mark at that time.</p>
+          <pre class="example notranslate">doctime=[12:00]</pre>
+          <p class="subtle">Square brackets: section times</p>
+          <p>Square brackets mark how long a section takes. They share the overall <span class="code notranslate">doctime</span>. If they do not add up exactly, Lectern keeps their proportions and fits them in. The cue still ends on time.</p>
+          <pre class="example notranslate">doctime=[10:00]
+
+[2:00]
+The opening.
+
+[8:00]
+The rest of the talk.</pre>
+          <p>The opening scrolls for 2 minutes. The rest scrolls for 8.</p>
+          <p class="subtle">Curly braces: a minute from the start</p>
+          <p>Curly braces pin a line to a time from the start of the reading. The scroll reaches that line at that minute. <span class="code notranslate">{5}</span> and <span class="code notranslate">{5 min}</span> are the same.</p>
+          <pre class="example notranslate">doctime=[30:00]
+
+{5 min}
+Five minutes in, this line is on the mark.
+
+{23}
+Twenty-three minutes in, this line is on the mark.</pre>
+          <p>The first marked line arrives at 5 minutes. The second arrives at 23 minutes.</p>
+          <p class="subtle">While reading</p>
+          <p>Use slower and faster to change pace. Pause if you need a breath. If you stop or pull back, Lectern speeds up so the last line still arrives at the end time. The clock and the end time stay visible.</p>
         </section>
         <section class="card">
           <p class="subtle">Questions</p>
