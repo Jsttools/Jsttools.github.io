@@ -1,0 +1,1233 @@
+import { extractFromFile } from './extract.js';
+
+const MIN_DUR = 15;
+const MAX_DUR = 3 * 60 * 60;
+const MIN_FONT = 28;
+const MAX_FONT = 84;
+const PRESETS = [60, 120, 180, 300, 600, 900];
+const RATES = [0.25, 0.375, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const BASE_WPM = 150;
+const SAMPLE = 'Good evening. Thank you for being here.\n\nYou do not need a glass teleprompter. You need the words in front of you, large enough to read, moving at the pace you actually talk.\n\nSet the time before you begin. Two minutes. Five. Twelve. The scroll will finish when the clock does.\n\nRead the line that sits on the mark. If you need a breath, pause. The words will wait.\n\nWhen the last line reaches the mark, stop. That is the whole craft: load the script, choose the duration, and look up.\n\nThank you.';
+
+const state = {
+  text: '',
+  fileName: '',
+  kind: '',
+  words: 0,
+  duration: Number(localStorage.getItem('lectern-duration-sec')) || 120,
+  font: 44,
+  countdown: localStorage.getItem('lectern-countdown') !== '0',
+  wall: localStorage.getItem('lectern-wall') !== '0',
+  play: 'idle',
+  progress: 0,
+  recent: [],
+  timed: false,
+  endsAt: 0,
+  sectionLabels: [],
+};
+
+let rateIndex = RATES.indexOf(1);
+
+function cueColumn() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const landscape = w > h;
+  const phone = Math.min(w, h) < 700;
+  if (phone && !landscape) return w * 0.92;
+  if (phone && landscape) return Math.min(w * 0.9, 640);
+  if (landscape) return Math.min(w * 0.72, 760);
+  return Math.min(w * 0.84, 680);
+}
+
+function fittedFont() {
+  const h = window.innerHeight;
+  const landscape = window.innerWidth > h;
+  const phone = Math.min(window.innerWidth, h) < 700;
+  const byWidth = cueColumn() / (phone ? 11 : 13);
+  const byHeight = h / (landscape ? 9 : 12);
+  return clamp(Math.round(Math.min(byWidth, byHeight) / 2) * 2, MIN_FONT, MAX_FONT);
+}
+
+function storedNudge() {
+  const raw = localStorage.getItem('lectern-font-nudge');
+  if (raw != null && raw !== '') return Number(raw) || 0;
+  const saved = Number(localStorage.getItem('lectern-font-size'));
+  if (!saved) return 0;
+  return saved - fittedFont();
+}
+
+function stepFont(dir) {
+  fontNudge = clamp(fontNudge + dir * 2, -36, 36);
+  state.font = clamp(fittedFont() + fontNudge, MIN_FONT, MAX_FONT);
+  fontNudge = state.font - fittedFont();
+  localStorage.setItem('lectern-font-nudge', String(fontNudge));
+  save();
+}
+
+function fitScriptToScreen() {
+  state.font = clamp(fittedFont() + fontNudge, MIN_FONT, MAX_FONT);
+  if ($('reader').classList.contains('on')) {
+    layoutScript();
+    applyProgress(state.progress);
+    return;
+  }
+  renderSetup();
+}
+
+const $ = (id) => document.getElementById(id);
+const splash = $('splash');
+if (splash) {
+  const hideSplash = () => {
+    if (splash.classList.contains('out')) return;
+    splash.classList.add('out');
+    setTimeout(() => splash.remove(), 450);
+  };
+  splash.addEventListener('pointerdown', hideSplash);
+  setTimeout(hideSplash, 2600);
+}
+const band = Function('a', 'b', 'return a \u0026\u0026 b');
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+let fontNudge = storedNudge();
+localStorage.setItem('lectern-font-nudge', String(fontNudge));
+state.font = clamp(fittedFont() + fontNudge, MIN_FONT, MAX_FONT);
+const clock = (sec) => {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+const durationForWords = (count) => clamp((count / BASE_WPM) * 60, MIN_DUR, MAX_DUR);
+
+function parseBracketTime(raw) {
+  const s = String(raw || '').trim();
+  const hms = s.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);
+  if (hms) return Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]);
+  const ms = s.match(/^(\d+):(\d{1,2})$/);
+  if (ms) return Number(ms[1]) * 60 + Number(ms[2]);
+  const unit = s.match(/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)?$/i);
+  if (!unit) return null;
+  const n = Number(unit[1]);
+  const u = (unit[2] || 'm').toLowerCase();
+  if (u.startsWith('h')) return Math.round(n * 3600);
+  if (u.startsWith('s')) return Math.round(n);
+  return Math.round(n * 60);
+}
+
+function latestBrace(text) {
+  let latest = 0;
+  const re = /\{([^{}]+)\}/g;
+  let match = re.exec(text);
+  while (match) {
+    const seconds = parseBracketTime(match[1]);
+    if (seconds > latest) latest = seconds;
+    match = re.exec(text);
+  }
+  return latest;
+}
+
+function cueTiming(text) {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const doc = normalized.match(/doctime\s*=\s*\[([^[\]]+)\]/i);
+  const seconds = doc ? parseBracketTime(doc[1]) : null;
+  const labels = [];
+  const re = /\[([^[\]]+)\]/g;
+  let match = re.exec(normalized);
+  while (match) {
+    const before = normalized.slice(Math.max(0, match.index - 16), match.index);
+    if (!/doctime\s*=\s*$/i.test(before)) labels.push(match[1].trim());
+    match = re.exec(normalized);
+  }
+  return { seconds, labels };
+}
+const readingWpm = () => {
+  const rate = RATES[rateIndex];
+  if (!state.words || !state.duration) return Math.round(BASE_WPM * rate);
+  return Math.max(1, Math.round((state.words / state.duration) * 60 * rate));
+};
+const paceText = () => `${readingWpm()} wpm`;
+
+const LANG_KEY = 'lectern-lang';
+const I18N_KEY = 'lectern-i18n';
+const LANGS = [
+  ['en', 'English'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  ['pt', 'Português'],
+  ['de', 'Deutsch'],
+  ['it', 'Italiano'],
+  ['nl', 'Nederlands'],
+  ['pl', 'Polski'],
+  ['uk', 'Українська'],
+  ['ru', 'Русский'],
+  ['tr', 'Türkçe'],
+  ['ar', 'العربية'],
+  ['hi', 'हिन्दी'],
+  ['zh-CN', '中文'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['vi', 'Tiếng Việt'],
+  ['id', 'Bahasa Indonesia'],
+  ['th', 'ไทย'],
+];
+let uiLang = localStorage.getItem(LANG_KEY) || 'en';
+if (!LANGS.some(([code]) => code === uiLang)) uiLang = 'en';
+const memory = new Map();
+try {
+  const saved = JSON.parse(localStorage.getItem(I18N_KEY) || '{}');
+  Object.entries(saved).forEach(([key, value]) => memory.set(key, value));
+} catch (err) {
+  /* keep an empty memory */
+}
+const tx = (text) => {
+  if (text == null || uiLang === 'en') return text == null ? '' : text;
+  const hit = memory.get(uiLang + '\n' + text);
+  return hit == null ? text : hit;
+};
+function setText(el, text) {
+  if (!el) return;
+  el.dataset.en = text;
+  el.textContent = tx(text);
+  const node = el.firstChild;
+  if (node && node.nodeType === 3) node.__en = text;
+}
+const lettered = (text) => /\p{L}/u.test(text);
+function persistMemory() {
+  const dump = {};
+  memory.forEach((value, key) => {
+    if (key.length <= 180 && String(value).length <= 240) dump[key] = value;
+  });
+  try {
+    localStorage.setItem(I18N_KEY, JSON.stringify(dump));
+  } catch (err) {
+    /* the tablet can refuse a full store */
+  }
+}
+async function googleBatch(texts) {
+  const sep = '\n§§§\n';
+  const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='
+    + encodeURIComponent(uiLang) + '&dt=t&q=' + encodeURIComponent(texts.join(sep));
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('translate');
+  const data = await res.json();
+  const parts = data[0].map((part) => part[0]).join('').split('§§§').map((part) => part.trim());
+  if (parts.length !== texts.length) throw new Error('split');
+  return parts;
+}
+async function translateAll(texts) {
+  const result = new Array(texts.length);
+  const need = [];
+  texts.forEach((text, index) => {
+    const key = uiLang + '\n' + text;
+    if (memory.has(key)) result[index] = memory.get(key);
+    else need.push(index);
+  });
+  const groups = [];
+  let group = [];
+  let size = 0;
+  need.forEach((index) => {
+    if (group.length && size + texts[index].length > 2800) {
+      groups.push(group);
+      group = [];
+      size = 0;
+    }
+    group.push(index);
+    size += texts[index].length + 8;
+  });
+  if (group.length) groups.push(group);
+  let missed = false;
+  for (const indexes of groups) {
+    const sources = indexes.map((index) => texts[index]);
+    let parts;
+    try {
+      parts = await googleBatch(sources);
+    } catch (err) {
+      parts = [];
+      for (const source of sources) {
+        try {
+          const one = await googleBatch([source]);
+          parts.push(one[0]);
+        } catch (inner) {
+          parts.push(source);
+          missed = true;
+        }
+      }
+    }
+    indexes.forEach((index, n) => {
+      memory.set(uiLang + '\n' + texts[index], parts[n]);
+      result[index] = parts[n];
+    });
+  }
+  persistMemory();
+  return { texts: result, missed };
+}
+function skipLocale(el) {
+  return !el || Boolean(el.closest('script, style, .notranslate'));
+}
+function collectLocale(root) {
+  const nodes = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    const parent = node.parentElement;
+    if (!skipLocale(parent)) {
+      if (parent.dataset && parent.dataset.en != null && parent.childNodes.length === 1) node.__en = parent.dataset.en;
+      else if (node.__en == null) node.__en = node.nodeValue;
+      if (lettered(node.__en)) nodes.push(node);
+    }
+    node = walker.nextNode();
+  }
+  const attrs = [];
+  root.querySelectorAll('[aria-label], [placeholder]').forEach((el) => {
+    if (skipLocale(el)) return;
+    if (el.hasAttribute('aria-label')) {
+      if (el.dataset.ariaEn == null) el.dataset.ariaEn = el.getAttribute('aria-label');
+      if (lettered(el.dataset.ariaEn)) attrs.push(el);
+    }
+    if (el.hasAttribute('placeholder')) {
+      if (el.dataset.phEn == null) el.dataset.phEn = el.getAttribute('placeholder');
+    }
+  });
+  const placeholders = [];
+  root.querySelectorAll('[placeholder]').forEach((el) => {
+    if (skipLocale(el)) return;
+    if (el.dataset.phEn == null) el.dataset.phEn = el.getAttribute('placeholder');
+    if (lettered(el.dataset.phEn)) placeholders.push(el);
+  });
+  return { nodes, attrs, placeholders };
+}
+function applyCore(full, translated) {
+  const lead = full.match(/^\s*/)[0];
+  const tail = full.slice(lead.length).match(/\s*$/)[0];
+  return lead + translated + tail;
+}
+let localGen = 0;
+let localTimer = 0;
+function queueLocalize() {
+  clearTimeout(localTimer);
+  localTimer = setTimeout(() => { localize(); }, 30);
+}
+async function localize() {
+  const gen = ++localGen;
+  const note = $('langNote');
+  const bag = collectLocale(document.body);
+  if (uiLang === 'en') {
+    bag.nodes.forEach((item) => { item.nodeValue = item.__en; });
+    bag.attrs.forEach((el) => el.setAttribute('aria-label', el.dataset.ariaEn));
+    bag.placeholders.forEach((el) => el.setAttribute('placeholder', el.dataset.phEn));
+    if (note) note.textContent = '';
+    return;
+  }
+  const texts = []
+    .concat(bag.nodes.map((item) => item.__en.trim()))
+    .concat(bag.attrs.map((el) => el.dataset.ariaEn.trim()))
+    .concat(bag.placeholders.map((el) => el.dataset.phEn.trim()));
+  if (!texts.length) return;
+  const needsNetwork = texts.some((text) => !memory.has(uiLang + '\n' + text));
+  if (note && needsNetwork) note.textContent = 'Translating…';
+  try {
+    const outcome = await translateAll(texts);
+    if (gen !== localGen) return;
+    const translated = outcome.texts;
+    let index = 0;
+    bag.nodes.forEach((item) => {
+      item.nodeValue = applyCore(item.__en, translated[index]);
+      index += 1;
+    });
+    bag.attrs.forEach((el) => {
+      el.setAttribute('aria-label', translated[index]);
+      index += 1;
+    });
+    bag.placeholders.forEach((el) => {
+      el.setAttribute('placeholder', translated[index]);
+      index += 1;
+    });
+    if (note) {
+      note.textContent = outcome.missed
+        ? 'Translation needs a network. Open text stays in English until then.'
+        : '';
+    }
+    if ($('reader').classList.contains('on')) applyProgress(state.progress);
+  } catch (err) {
+    if (gen !== localGen || !note) return;
+    note.textContent = 'Translation needs a network. Open text stays in English until then.';
+  }
+}
+
+function save() {
+  localStorage.setItem('lectern-duration-sec', String(state.duration));
+  localStorage.setItem('lectern-font-nudge', String(fontNudge));
+  localStorage.setItem('lectern-countdown', state.countdown ? '1' : '0');
+}
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('lectern', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('scripts')) db.createObjectStore('scripts');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function withStore(mode, run) {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction('scripts', mode);
+        const req = run(tx.objectStore('scripts'));
+        tx.oncomplete = () => {
+          db.close();
+          resolve(req ? req.result : undefined);
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      }),
+  );
+}
+
+function rememberScript() {
+  if (!state.text) return;
+  const saved = {
+    text: state.text,
+    fileName: state.fileName,
+    kind: state.kind,
+    savedAt: Date.now(),
+  };
+  const rest = state.recent.filter((item) => item.text !== saved.text);
+  state.recent = [saved, ...rest].slice(0, 3);
+  withStore('readwrite', (store) => store.put(state.recent, 'recent')).catch(() => {});
+}
+
+function forgetScript() {
+  const text = state.text;
+  state.recent = state.recent.filter((item) => item.text !== text);
+  withStore('readwrite', (store) => store.put(state.recent, 'recent')).catch(() => {});
+}
+
+function scriptLabel(item) {
+  const name = item.fileName || 'Saved script';
+  if (name !== 'Pasted script') return name;
+  const line = (item.text || '').trim().split('\n')[0].replace(/\s+/g, ' ');
+  return line.slice(0, 48) || name;
+}
+
+function setError(msg) {
+  const el = $('error');
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    delete el.dataset.en;
+    return;
+  }
+  el.classList.remove('hidden');
+  setText(el, msg);
+  queueLocalize();
+}
+
+function renderSetup() {
+  state.duration = clamp(state.duration, MIN_DUR, MAX_DUR);
+  state.font = clamp(state.font, MIN_FONT, MAX_FONT);
+  $('clock').textContent = clock(state.duration);
+  setText($('fontLabel'), `${state.font} px`);
+  $('fontBar').style.width = `${((state.font - MIN_FONT) / (MAX_FONT - MIN_FONT)) * 100}%`;
+  $('countSwitch').classList.toggle('on', state.countdown);
+  $('countSwitch').setAttribute('aria-checked', String(state.countdown));
+  const wpm = band(state.words, state.duration)
+    ? Math.round(state.words / (state.duration / 60))
+    : 0;
+  setText(
+    $('stats'),
+    state.words
+      ? `${state.words.toLocaleString()} words \u00b7 ${wpm} wpm`
+      : 'Word count appears after a file is loaded.',
+  );
+  const loaded = Boolean(state.text);
+  $('loaded').classList.toggle('hidden', !loaded);
+  $('drop').classList.toggle('hidden', loaded);
+  const recentWrap = $('recentWrap');
+  const recent = $('recent');
+  recent.innerHTML = '';
+  const showRecent = band(!loaded, state.recent.length > 0);
+  recentWrap.classList.toggle('hidden', !showRecent);
+  if (showRecent) {
+    for (const item of state.recent) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn notranslate';
+      const label = document.createElement('span');
+      label.textContent = scriptLabel(item);
+      b.appendChild(label);
+      b.addEventListener('click', () => {
+        loadDocument(item.fileName || 'Saved script', item.text, item.kind || 'Saved');
+      });
+      recent.appendChild(b);
+    }
+  }
+  if (loaded) {
+    $('fileName').textContent = state.fileName;
+    setText($('kindLabel'), state.kind || 'Document');
+    $('preview').textContent = state.text.slice(0, 900);
+  }
+  const presets = $('presets');
+  presets.innerHTML = '';
+  for (const sec of PRESETS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (state.duration === sec ? ' on' : '');
+    b.textContent = band(sec >= 60, sec % 60 === 0) ? `${sec / 60}m` : clock(sec);
+    b.addEventListener('click', () => {
+      state.duration = sec;
+      save();
+      renderSetup();
+    });
+    presets.appendChild(b);
+  }
+  paintEnds();
+  queueLocalize();
+}
+
+
+function wallText() {
+  return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function paintWall() {
+  const text = wallText();
+  document.querySelectorAll('.wall-time').forEach((time) => {
+    time.textContent = text;
+  });
+  paintEnds();
+}
+
+function show(which) {
+  $('setup').classList.toggle('on', which === 'setup');
+  $('reader').classList.toggle('on', which === 'reader');
+}
+
+function loadDocument(name, text, kind) {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    setError('That file did not contain any readable text.');
+    return;
+  }
+  state.text = trimmed;
+  state.fileName = name;
+  state.kind = kind;
+  state.words = words(trimmed);
+  const timing = cueTiming(trimmed);
+  state.sectionLabels = timing.labels;
+  state.timed = timing.seconds != null && timing.seconds > 0;
+  state.endsAt = 0;
+  state.duration = state.timed ? clamp(Math.round(timing.seconds), MIN_DUR, MAX_DUR) : durationForWords(state.words);
+  const braceEnd = latestBrace(trimmed);
+  if (!state.timed && braceEnd > state.duration) state.duration = clamp(braceEnd, MIN_DUR, MAX_DUR);
+  save();
+  setError('');
+  rememberScript();
+  renderSetup();
+}
+
+const scroller = $('scroller');
+const scriptEl = $('script');
+let raf = 0;
+let startedAt = null;
+let pausedAccum = 0;
+let pauseBegan = null;
+let durationMs = 0;
+let countTimer = 0;
+let deadline = 0;
+let anchorProgress = 0;
+let anchorWall = 0;
+
+function scriptHtml(text) {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const blocks = normalized.split(/\n{2,}/).filter((block) => block.length);
+  return blocks
+    .map((block) => {
+      const lines = block.split('\n').map((line) => {
+        const html = escapeHtml(line);
+        if (/doctime\s*=/i.test(line)) return html;
+        const brace = line.match(/\{([^{}]+)\}/);
+        const at = brace ? parseBracketTime(brace[1]) : null;
+        let body = html;
+        if (at > 0) body = `<span class="cue-at" data-at="${at}">${body}</span>`;
+        const mark = line.match(/\[([^[\]]+)\]/);
+        if (!mark) return body;
+        return `<span class="section-mark" data-section="${escapeHtml(mark[1].trim())}">${body}</span>`;
+      });
+      return '<p>' + lines.join('<br>') + '</p>';
+    })
+    .join('');
+}
+
+function applyFont() {
+  scriptEl.style.fontSize = `${state.font}px`;
+}
+
+function markOffset() {
+  const cue = scroller.closest('.cue');
+  const line = cue && cue.querySelector('.hairline');
+  if (!line || !cue) return scroller.clientHeight * 0.32;
+  return line.getBoundingClientRect().top - cue.getBoundingClientRect().top;
+}
+
+let sectionEls = [];
+function bindSections() {
+  sectionEls = [...scriptEl.querySelectorAll('.section-mark')].map((el) => ({
+    label: el.dataset.section,
+    el,
+  }));
+}
+
+function currentSectionLabel() {
+  if (!$('reader').classList.contains('on') || !sectionEls.length) return state.sectionLabels[0] || '';
+  const mark = scroller.getBoundingClientRect().top + markOffset();
+  let label = sectionEls[0].label;
+  for (const section of sectionEls) {
+    if (section.el.getBoundingClientRect().top <= mark + 8) label = section.label;
+  }
+  return label;
+}
+
+function endDate() {
+  if (!state.text || !state.duration) return null;
+  if (deadline && $('reader').classList.contains('on') && state.play !== 'idle') return new Date(deadline);
+  const remain = $('reader').classList.contains('on') && durationMs
+    ? (1 - state.progress) * (effectiveMs() / 1000)
+    : state.duration;
+  return new Date(Date.now() + remain * 1000);
+}
+
+function secondsLeft() {
+  if (deadline && $('reader').classList.contains('on') && state.play !== 'idle') {
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  }
+  return Math.max(0, Math.ceil((1 - state.progress) * (effectiveMs() / 1000)));
+}
+
+function paintEnds() {
+  const label = currentSectionLabel();
+  const end = endDate();
+  document.querySelectorAll('.end-read').forEach((box) => {
+    const section = box.querySelector('.section-time');
+    const val = box.querySelector('.section-val');
+    if (label) {
+      val.textContent = label;
+      section.classList.remove('hidden');
+    } else section.classList.add('hidden');
+    const time = box.querySelector('.end-time');
+    if (end) {
+      time.textContent = end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      box.classList.remove('hidden');
+    } else box.classList.add('hidden');
+  });
+  if ($('reader').classList.contains('on')) $('remain').textContent = clock(secondsLeft());
+}
+
+function layoutScript() {
+  scriptEl.innerHTML = scriptHtml(state.text);
+  applyFont();
+  const h = scroller.clientHeight;
+  const mark = markOffset();
+  scriptEl.style.paddingTop = `${Math.round(mark)}px`;
+  scriptEl.style.paddingBottom = `${Math.round(h)}px`;
+  if (h) {
+    const max = Math.max(0, scroller.scrollHeight - h);
+    const prev = scroller.scrollTop;
+    scroller.scrollTop = max;
+    const range = document.createRange();
+    range.selectNodeContents(scriptEl);
+    const rects = [...range.getClientRects()].filter((r) => r.height > 0 && r.width > 0);
+    const last = rects.length ? rects[rects.length - 1].top : null;
+    if (last != null) {
+      const top = last - scroller.getBoundingClientRect().top;
+      scriptEl.style.paddingBottom = `${Math.round(Math.max(0, h + (top - mark)))}px`;
+    }
+    scroller.scrollTop = prev;
+  }
+  bindSections();
+  buildScrollMap();
+  queueLocalize();
+}
+
+function escapeHtml(s) {
+  return s
+    .replaceAll('\u0026', '\u0026amp;')
+    .replaceAll('<', '\u0026lt;')
+    .replaceAll('>', '\u0026gt;')
+    .replaceAll('"', '\u0026quot;')
+    .replaceAll("'", '\u0026#39;');
+}
+
+function maxScroll() {
+  return Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+}
+
+function effectiveMs() {
+  return durationMs / RATES[rateIndex];
+}
+
+let scrollMap = null;
+function lineScroll(el) {
+  const max = maxScroll();
+  const mark = markOffset();
+  const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  return clamp(top - mark, 0, max);
+}
+
+function buildBraceMap(braces) {
+  const max = maxScroll();
+  const points = [{ t: 0, scroll: 0 }];
+  let lastT = 0;
+  let lastScroll = 0;
+  for (const brace of braces) {
+    const t = clamp(brace.seconds / state.duration, 0, 1);
+    if (t <= lastT + 0.0001) continue;
+    const scroll = Math.max(lineScroll(brace.el), lastScroll);
+    points.push({ t, scroll });
+    lastT = t;
+    lastScroll = scroll;
+  }
+  if (lastT < 0.999) points.push({ t: 1, scroll: max });
+  scrollMap = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const from = points[i];
+    const to = points[i + 1];
+    scrollMap.push({
+      start: from.scroll,
+      end: Math.max(from.scroll, to.scroll),
+      timeStart: from.t,
+      share: to.t - from.t,
+    });
+  }
+}
+
+function buildScrollMap() {
+  scrollMap = null;
+  const braces = [...scriptEl.querySelectorAll('.cue-at')]
+    .map((el) => ({ el, seconds: Number(el.dataset.at) }))
+    .filter((brace) => brace.seconds > 0);
+  if (braces.length && state.duration > 0) {
+    buildBraceMap(braces);
+    return;
+  }
+  if (!state.timed) return;
+  const timed = sectionEls
+    .map((section) => ({ el: section.el, seconds: parseBracketTime(section.label) }))
+    .filter((section) => section.seconds > 0);
+  if (!timed.length) return;
+  const max = maxScroll();
+  const mark = markOffset();
+  const atMark = timed.map((section) => {
+    const top = section.el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    return clamp(top - mark, 0, max);
+  });
+  const sum = timed.reduce((total, section) => total + section.seconds, 0);
+  let timeStart = 0;
+  scrollMap = timed.map((section, index) => {
+    const share = section.seconds / sum;
+    const start = index === 0 ? 0 : atMark[index];
+    const end = index === timed.length - 1 ? max : atMark[index + 1];
+    const piece = {
+      start,
+      end: Math.max(start, end),
+      share,
+      timeStart,
+    };
+    timeStart += share;
+    return piece;
+  });
+}
+
+function scrollForProgress(p) {
+  const max = maxScroll();
+  if (!scrollMap) return max * p;
+  for (let i = 0; i < scrollMap.length; i += 1) {
+    const section = scrollMap[i];
+    const end = section.timeStart + section.share;
+    if (p <= end + 0.0001 || i === scrollMap.length - 1) {
+      const local = section.share ? clamp((p - section.timeStart) / section.share, 0, 1) : 1;
+      return section.start + local * (section.end - section.start);
+    }
+  }
+  return max;
+}
+
+function progressForScroll(top) {
+  const max = maxScroll();
+  if (!scrollMap) return max ? top / max : 0;
+  for (let i = 0; i < scrollMap.length; i += 1) {
+    const section = scrollMap[i];
+    if (top <= section.end + 1 || i === scrollMap.length - 1) {
+      const span = section.end - section.start || 1;
+      const local = clamp((top - section.start) / span, 0, 1);
+      return clamp(section.timeStart + local * section.share, 0, 1);
+    }
+  }
+  return 1;
+}
+
+function applyProgress(p) {
+  state.progress = clamp(p, 0, 1);
+  scroller.scrollTop = scrollForProgress(state.progress);
+  paintEnds();
+}
+
+function tick() {
+  if (state.play !== 'playing') return;
+  const now = Date.now();
+  const span = deadline - anchorWall;
+  let p = 1;
+  if (now < deadline && span > 0) {
+    const t = (now - anchorWall) / span;
+    p = anchorProgress + (1 - anchorProgress) * t;
+  }
+  applyProgress(p);
+  if (state.progress >= 1 || now >= deadline) {
+    applyProgress(1);
+    state.play = 'done';
+    setText($('playBtn'), 'Play');
+    setQuiet(false);
+    return;
+  }
+  raf = requestAnimationFrame(tick);
+}
+
+function play() {
+  durationMs = state.duration * 1000;
+  if (state.play === 'done') {
+    startedAt = null;
+    pausedAccum = 0;
+    deadline = 0;
+    applyProgress(0);
+  }
+  if (!deadline) deadline = Date.now() + (1 - state.progress) * effectiveMs();
+  if (Date.now() >= deadline) {
+    applyProgress(1);
+    state.play = 'done';
+    setText($('playBtn'), 'Play');
+    setQuiet(false);
+    return;
+  }
+  anchorProgress = state.progress;
+  anchorWall = Date.now();
+  if (startedAt == null) startedAt = performance.now();
+  pauseBegan = null;
+  state.play = 'playing';
+  setText($('playBtn'), 'Pause');
+  setQuiet(true);
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(tick);
+}
+
+function pause() {
+  if (state.play !== 'playing') return;
+  state.play = 'paused';
+  pauseBegan = performance.now();
+  setText($('playBtn'), 'Play');
+  setQuiet(false);
+  cancelAnimationFrame(raf);
+}
+
+function paintPace() {
+  setText($('paceLabel'), paceText());
+  $('slowerBtn').disabled = rateIndex === 0;
+  $('fasterBtn').disabled = rateIndex === RATES.length - 1;
+  queueLocalize();
+}
+
+function retarget(p) {
+  const effective = effectiveMs();
+  pausedAccum = 0;
+  startedAt = performance.now() - p * effective;
+  pauseBegan = state.play === 'paused' ? performance.now() : null;
+}
+
+function stepRate(dir) {
+  const next = clamp(rateIndex + dir, 0, RATES.length - 1);
+  if (next === rateIndex) return;
+  const p = state.progress;
+  rateIndex = next;
+  if (startedAt != null) retarget(p);
+  if (deadline && state.play !== 'idle') {
+    deadline = Date.now() + (1 - state.progress) * effectiveMs();
+    anchorProgress = state.progress;
+    anchorWall = Date.now();
+  }
+  paintPace();
+  if (durationMs) applyProgress(p);
+}
+
+function setQuiet(on) {
+  const cue = document.querySelector('#reader .cue');
+  if (!cue) return;
+  cue.classList.toggle('quiet', on);
+  cue.querySelectorAll('.cue-chrome, .cue-dock, .cue-help').forEach((el) => {
+    el.inert = on;
+  });
+}
+
+function stopCountdown() {
+  if (countTimer) {
+    clearInterval(countTimer);
+    countTimer = 0;
+  }
+  $('count').classList.add('hidden');
+}
+
+function startCue() {
+  holdWake();
+  if (!state.text) {
+    setError('Add a document first - PDF, Word, or the sample script.');
+    return;
+  }
+  stopCountdown();
+  show('reader');
+  setQuiet(false);
+  $('fileChip').textContent = state.fileName;
+  rateIndex = RATES.indexOf(1);
+  paintPace();
+  layoutScript();
+  startedAt = null;
+  pausedAccum = 0;
+  pauseBegan = null;
+  durationMs = state.duration * 1000;
+  deadline = Date.now() + durationMs;
+  anchorProgress = 0;
+  anchorWall = Date.now();
+  applyProgress(0);
+  if (state.countdown) {
+    state.play = 'countdown';
+    let n = 3;
+    const el = $('count');
+    el.classList.remove('hidden');
+    el.textContent = String(n);
+    countTimer = setInterval(() => {
+      n -= 1;
+      if (n <= 0) {
+        stopCountdown();
+        play();
+      } else el.textContent = String(n);
+    }, 900);
+  } else {
+    play();
+  }
+}
+
+let deferredPrompt = null;
+function isStandalone() {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true
+  );
+}
+function deviceKind() {
+  const ua = navigator.userAgent || '';
+  const touchMac = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  if (/iPad/.test(ua) || touchMac) return 'ipad';
+  if (/iPhone|iPod/.test(ua)) return 'iphone';
+  if (/Android/i.test(ua)) return 'android';
+  return 'other';
+}
+function showInstallSteps() {
+  const kind = deviceKind();
+  const titles = {
+    iphone: 'Safari on iPhone',
+    ipad: 'Safari on iPad',
+    android: 'Chrome on an Android phone or tablet',
+    other: 'iPhone, iPad, or Android',
+  };
+  $('installKicker').textContent = titles[kind];
+  ['iphone', 'ipad', 'android', 'other'].forEach((name) => {
+    $('install-' + name).classList.toggle('hidden', name !== kind);
+  });
+  $('installSheet').classList.remove('hidden');
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+window.addEventListener('appinstalled', () => {
+  $('installBtn').classList.add('hidden');
+  $('installSheet').classList.add('hidden');
+});
+if (isStandalone()) $('installBtn').classList.add('hidden');
+
+$('installBtn').addEventListener('click', async () => {
+  if (deferredPrompt) {
+    await deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (choice.outcome === 'accepted') {
+      $('installBtn').classList.add('hidden');
+      return;
+    }
+  }
+  showInstallSteps();
+});
+$('closeSheet').addEventListener('click', () => $('installSheet').classList.add('hidden'));
+$('gotIt').addEventListener('click', () => $('installSheet').classList.add('hidden'));
+
+$('file').addEventListener('change', async (e) => {
+  const files = e.target.files;
+  const file = files ? files[0] : null;
+  e.target.value = '';
+  if (!file) return;
+  setError('');
+  setText($('dropTitle'), 'Reading the file');
+  try {
+    const result = await extractFromFile(file);
+    loadDocument(file.name, result.text, result.kind);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Could not read that file.');
+  } finally {
+    setText($('dropTitle'), 'Drop a document');
+  }
+});
+
+const drop = $('drop');
+drop.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  drop.classList.add('over');
+});
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  const files = e.dataTransfer.files;
+  const file = files ? files[0] : null;
+  if (!file) return;
+  try {
+    const result = await extractFromFile(file);
+    loadDocument(file.name, result.text, result.kind);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Could not read that file.');
+  }
+});
+
+$('replaceBtn').addEventListener('click', () => $('file').click());
+$('clearBtn').addEventListener('click', () => {
+  forgetScript();
+  state.text = '';
+  state.fileName = '';
+  state.kind = '';
+  state.words = 0;
+  renderSetup();
+});
+document.querySelectorAll('[data-dur]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.duration = clamp(state.duration + Number(btn.dataset.dur), MIN_DUR, MAX_DUR);
+    save();
+    renderSetup();
+  });
+});
+$('fontMinus').addEventListener('click', () => {
+  stepFont(-1);
+  renderSetup();
+});
+$('fontPlus').addEventListener('click', () => {
+  stepFont(1);
+  renderSetup();
+});
+$('countSwitch').addEventListener('click', () => {
+  state.countdown = !state.countdown;
+  save();
+  renderSetup();
+});
+$('sampleBtn').addEventListener('click', () => {
+  loadDocument('Sample cue', SAMPLE, 'Sample');
+});
+$('pasteBtn').addEventListener('click', () => $('pasteBox').classList.toggle('hidden'));
+$('usePaste').addEventListener('click', () => {
+  const v = $('paste').value.trim();
+  if (!v) return;
+  loadDocument('Pasted script', v, 'Text');
+  $('paste').value = '';
+  $('pasteBox').classList.add('hidden');
+});
+$('startBtn').addEventListener('click', startCue);
+$('backBtn').addEventListener('click', () => {
+  stopCountdown();
+  cancelAnimationFrame(raf);
+  state.play = 'idle';
+  deadline = 0;
+  show('setup');
+});
+$('playBtn').addEventListener('click', () => {
+  if (state.play === 'playing') pause();
+  else play();
+});
+$('restartBtn').addEventListener('click', () => {
+  stopCountdown();
+  if (state.play === 'done' || !deadline || Date.now() >= deadline) deadline = 0;
+  pausedAccum = 0;
+  pauseBegan = null;
+  startedAt = null;
+  applyProgress(0);
+  play();
+});
+$('slowerBtn').addEventListener('click', () => stepRate(-1));
+$('fasterBtn').addEventListener('click', () => stepRate(1));
+$('smallerBtn').addEventListener('click', () => {
+  stepFont(-1);
+  applyFont();
+  layoutScript();
+  applyProgress(state.progress);
+});
+$('largerBtn').addEventListener('click', () => {
+  stepFont(1);
+  applyFont();
+  layoutScript();
+  applyProgress(state.progress);
+});
+document.querySelectorAll('.logo-btn').forEach((btn) => {
+  btn.addEventListener('click', () => $('infoPage').classList.remove('hidden'));
+});
+$('closeInfo').addEventListener('click', () => $('infoPage').classList.add('hidden'));
+paintWall();
+setInterval(paintWall, 1000);
+
+let wakeLock = null;
+let wakePending = false;
+function holdWake() {
+  if (!navigator.wakeLock) {
+    const note = $('wakeNote');
+    if (note) note.classList.remove('hidden');
+    return;
+  }
+  if (document.visibilityState !== 'visible') return;
+  if (wakeLock || wakePending) return;
+  wakePending = true;
+  navigator.wakeLock
+    .request('screen')
+    .then((lock) => {
+      wakeLock = lock;
+      lock.addEventListener('release', () => {
+        if (wakeLock === lock) wakeLock = null;
+      });
+    })
+    .catch(() => {})
+    .then(() => {
+      wakePending = false;
+    });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') holdWake();
+});
+document.addEventListener('pointerdown', holdWake);
+holdWake();
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('infoPage').classList.contains('hidden')) {
+    $('infoPage').classList.add('hidden');
+    return;
+  }
+  if (band(e.code === 'Space', $('reader').classList.contains('on'))) {
+    e.preventDefault();
+    if (state.play === 'playing') pause();
+    else play();
+  }
+});
+let viewportTimer = 0;
+function onViewport() {
+  clearTimeout(viewportTimer);
+  viewportTimer = setTimeout(fitScriptToScreen, 80);
+}
+window.addEventListener('resize', onViewport);
+window.addEventListener('orientationchange', onViewport);
+
+let drag = null;
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const resume = drag.moved && drag.wasPlaying;
+  const moved = drag.moved;
+  drag = null;
+  scroller.classList.remove('dragging');
+  if (!moved) {
+    const cue = scroller.closest('.cue');
+    if (cue) setQuiet(!cue.classList.contains('quiet'));
+    return;
+  }
+  if (resume) {
+    state.play = 'playing';
+    retarget(state.progress);
+    play();
+    return;
+  }
+  state.play = 'paused';
+  retarget(state.progress);
+  setText($('playBtn'), 'Play');
+}
+scroller.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  drag = {
+    id: e.pointerId,
+    y: e.clientY,
+    top: scroller.scrollTop,
+    wasPlaying: state.play === 'playing',
+    moved: false,
+  };
+  scroller.setPointerCapture(e.pointerId);
+});
+scroller.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const delta = drag.y - e.clientY;
+  if (!drag.moved) {
+    if (Math.abs(delta) < 8) return;
+    drag.moved = true;
+    scroller.classList.add('dragging');
+    if (state.play === 'countdown') stopCountdown();
+    if (state.play === 'playing') pause();
+  }
+  const max = maxScroll();
+  const top = clamp(drag.top + delta, 0, max);
+  applyProgress(progressForScroll(top));
+});
+scroller.addEventListener('pointerup', endDrag);
+scroller.addEventListener('pointercancel', endDrag);
+
+const langSelect = $('lang');
+LANGS.forEach(([code, name]) => {
+  const option = document.createElement('option');
+  option.value = code;
+  option.textContent = name;
+  langSelect.appendChild(option);
+});
+langSelect.value = uiLang;
+langSelect.addEventListener('change', () => {
+  uiLang = langSelect.value;
+  localStorage.setItem(LANG_KEY, uiLang);
+  const note = $('langNote');
+  if (note) note.textContent = uiLang === 'en' ? '' : 'Translating…';
+  localize();
+});
+
+renderSetup();
+paintPace();
+withStore('readonly', (store) => store.get('recent'))
+  .then((list) => {
+    if (Array.isArray(list)) return list.filter((item) => item && item.text).slice(0, 3);
+    return withStore('readonly', (store) => store.get('last')).then((saved) => {
+      if (saved && saved.text) return [saved];
+      return [];
+    });
+  })
+  .then((list) => {
+    state.recent = list;
+    if (list.length) {
+      withStore('readwrite', (store) => {
+        store.put(list, 'recent');
+        store.delete('last');
+        return store.get('recent');
+      }).catch(() => {});
+    }
+    renderSetup();
+  })
+  .catch(() => {});
