@@ -7,7 +7,7 @@ const MAX_FONT = 84;
 const PRESETS = [60, 120, 180, 300, 600, 900];
 const RATES = [0.25, 0.375, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const BASE_WPM = 150;
-const SAMPLE = 'Good evening. Thank you for being here.\n\nYou do not need a glass teleprompter. You need the words in front of you, large enough to read, moving at the pace you actually talk.\n\nSet the time before you begin. Two minutes. Five. Twelve. The scroll will finish when the clock does.\n\nRead the line that sits on the mark. If you need a breath, pause. The words will wait.\n\nWhen the last line reaches the mark, stop. That is the whole craft: load the script, choose the duration, and look up.\n\nThank you.';
+const SAMPLE = "doctime=[4:00]\n\n[1:00]\nWelcome to this demonstration of Tablet-Prompter. If you are reading this on your phone or tablet, you are already seeing how simple the app is to use. Tablet-Prompter runs right in your browser, works offline once you have opened it, can be added to your home screen for full-screen reading, and keeps your script privately on your own device without uploading anything to a server.\n\nTo get started with any talk or outline, open / import a PDF or Word document, or paste your text straight into the app and tap Start cue. If you leave the three-count switched on, you get a quick countdown before the scroll begins. Read the line sitting on the mark. Tap anywhere on the words to show or hide the controls at the bottom: tap A minus or A plus to shrink or enlarge the text size on the fly, Slower or Faster to adjust your pace with the live words-per-minute readout in between, Pause or Play if you need a breath, and Restart to jump straight back to the top. You can also drag the words up or down to move through the script, or use Back and Help at the top.\n\n{1 min}\n[1:00]\nIf you glance at the timer right now, you should be reaching the one-minute mark. That is all driven by the very first line at the top of this script: doctime equals four minutes inside square brackets. Putting doctime at the start tells Tablet-Prompter the total length of your whole cue.\n\nAs soon as you tap Start cue, the app adds those four minutes amount mentioned in doctime to the current clock to set your exact finish time. From there, it paces the scroll so your final sentence lands on the reading mark right on schedule. Even better, you do not have to stress if you get interrupted or want to repeat a point. If you tap Pause for a few seconds or drag the script back, Tablet-Prompter quietly adjusts the scrolling speed so you still finish right on time.\n\n{2 min}\n[2:00]\nWe are now two minutes in, right where the curly brackets pinned this line. Curly brackets let you lock specific moments in your script to an exact minute from the start of your reading. You can write them with a plain number like curly brace two, add the word min like curly brace two min, or use minutes and seconds like two forty-five.\n\nThis is especially useful when your talk has fixed checkpoints. Maybe you want to reach your main demonstration at five minutes, hand over to a colleague at twelve minutes, or wrap up for questions at twenty-five minutes. Dropping a curly-bracket marker right above that line brings you to that exact spot at that exact time, without any mental maths while speaking.\n\n{2:45}\nTap the Times button at the top to display the section time; end time; remaining time; and current device time. Tap it again to close it.\n\n{3:00}\n15 second pause\n{3:15}\nFor our final section, let us look at square brackets. Square brackets let you break a talk into timed sections, like one minute for an opening, two minutes for the core message, and one minute to close. Each bracketed time shares the overall doctime at the top of the script.\n\nWhat makes square brackets forgiving is that your numbers do not even have to add up perfectly. If your sections total slightly more or less than your doctime, Tablet-Prompter keeps their proportions and scales them to fit, so your talk still ends right on schedule.\n\nThat brings us to the end of our four minutes, including a fifteen-second pause. You now have everything you need to time a script cleanly, adjust text size and speed on the fly, and read with confidence on any phone or tablet. Feel free to give feedback, comments and suggestions.\nThank you for watching.";
 
 const state = {
   text: '',
@@ -565,15 +565,13 @@ function scriptHtml(text) {
 
 function applyFont() {
   scriptEl.style.fontSize = `${state.font}px`;
-  const times = $('cueTimes');
-  if (times) times.style.fontSize = `${state.font}px`;
 }
 
 function markOffset() {
   const cue = scroller.closest('.cue');
   const line = cue && cue.querySelector('.hairline');
   if (!line || !cue) return scroller.clientHeight * 0.32;
-  return line.getBoundingClientRect().top - cue.getBoundingClientRect().top;
+  return line.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 }
 
 let sectionEls = [];
