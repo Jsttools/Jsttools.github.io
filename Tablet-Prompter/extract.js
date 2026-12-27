@@ -270,10 +270,81 @@ function itemsToText(items) {
 
 async function extractDocx(buffer) {
   if (!window.mammoth) throw new Error("Could not read this Word file.");
-  const result = await window.mammoth.extractRawText({ arrayBuffer: buffer });
-  const text = (result.value || "").trim();
+  // convertToHtml keeps soft line breaks (<w:br/>, Shift+Enter) as <br>; the
+  // style map also turns manual page and column breaks into <br>.
+  // extractRawText dropped all of those, which joined lines together.
+  const result = await window.mammoth.convertToHtml(
+    { arrayBuffer: buffer },
+    { styleMap: ["br[type='page'] => br", "br[type='column'] => br"] },
+  );
+  const text = docxHtmlToText(result.value || "");
   if (!text) throw new Error("This Word file did not contain any readable text.");
   return { text, kind: "Word" };
+}
+
+const DOCX_BLOCKS = new Set([
+  "P", "H1", "H2", "H3", "H4", "H5", "H6", "LI", "BLOCKQUOTE", "DIV", "PRE",
+  "UL", "OL", "DL", "DT", "DD", "TABLE", "SECTION", "ARTICLE", "HEADER", "FOOTER",
+]);
+
+function docxHtmlToText(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const lines = [];
+  let line = "";
+  const endLine = () => {
+    lines.push(line.replace(/[ \t]+/g, " ").trim());
+    line = "";
+  };
+  const blankLine = () => {
+    endLine();
+    if (lines.length && lines[lines.length - 1] !== "") lines.push("");
+  };
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const t = child.nodeValue.replace(/\u00a0/g, " ").replace(/\s+/g, " ");
+        if (!t) continue;
+        line += t;
+        continue;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      const tag = child.tagName.toUpperCase();
+      if (tag === "BR") {
+        endLine();
+      } else if (tag === "TR") {
+        blankLine();
+        const cells = [...child.children]
+          .filter((c) => /^(TD|TH)$/i.test(c.tagName))
+          .map((c) => docxInlineText(c))
+          .filter(Boolean);
+        line = cells.join(" ");
+        blankLine();
+      } else if (tag === "HR") {
+        blankLine();
+      } else if (DOCX_BLOCKS.has(tag)) {
+        blankLine();
+        walk(child);
+        blankLine();
+      } else {
+        walk(child);
+      }
+    }
+  };
+  walk(doc.body);
+  endLine();
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function docxInlineText(node) {
+  let out = "";
+  for (const child of node.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) out += child.nodeValue;
+    else if (child.nodeType === Node.ELEMENT_NODE) {
+      out += child.tagName.toUpperCase() === "BR" ? " " : docxInlineText(child);
+      if (/^(P|LI|DIV|TR)$/i.test(child.tagName)) out += " ";
+    }
+  }
+  return out.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function extractDoc(buffer) {
@@ -286,13 +357,21 @@ function extractDoc(buffer) {
     current = "";
     if (nl) parts.push("\n");
   };
+  let afterBreak = false;
   for (let i = 0; i + 1 < bytes.length; i += 2) {
     const c = bytes[i] | (bytes[i + 1] << 8);
     if (c === 0x000d || c === 0x000b || c === 0x0007) {
       flush(true);
+      afterBreak = true;
       continue;
     }
-    if (c === 0x000a) continue;
+    if (c === 0x000a) {
+      // A lone line feed is a line break too; skip the LF of a CR+LF pair.
+      if (!afterBreak) flush(true);
+      afterBreak = false;
+      continue;
+    }
+    afterBreak = false;
     const hi = bytes[i + 1];
     const printable =
       c === 9 ||
