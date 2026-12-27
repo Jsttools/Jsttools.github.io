@@ -307,6 +307,7 @@ function queueLocalize() {
 }
 async function localize() {
   const gen = ++localGen;
+  syncDemoScript();
   const note = $('langNote');
   const bag = collectLocale(document.body);
   if (uiLang === 'en') {
@@ -349,6 +350,123 @@ async function localize() {
   } catch (err) {
     if (gen !== localGen || !note) return;
     note.textContent = 'Translation needs a network. Open text stays in English until then.';
+  }
+}
+
+/* Demo Script translation.
+   #script and #preview stay .notranslate, so user scripts (PDF, Word, pasted)
+   are never collected by localize() and never sent to Google Translate.
+   Only the built-in Demo Script (kind 'Sample') is translated here, line by line:
+   timing marker lines (doctime=[..], [..], {..}) are left exactly as written, and
+   "Tablet-Prompter" is swapped for a placeholder that Google Translate leaves
+   untouched (checked for every app language), then put back afterwards. */
+const DEMO_BRAND = 'Tablet-Prompter';
+const DEMO_TOKEN = 'XQZBRAND';
+let demoGen = 0;
+
+function isDemoMarkerLine(line) {
+  const t = String(line || '').trim();
+  if (!t) return true;
+  if (/^doctime\s*=/i.test(t)) return true;
+  if (/^\[[^\[\]]+\]$/.test(t)) return true;
+  if (/^\{[^{}]+\}$/.test(t)) return true;
+  return false;
+}
+
+function demoActive() {
+  return state.kind === 'Sample';
+}
+
+function demoScriptNodes() {
+  const nodes = [];
+  const walker = document.createTreeWalker(scriptEl, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    if (node.__demoEn == null) node.__demoEn = node.nodeValue;
+    nodes.push(node);
+    node = walker.nextNode();
+  }
+  return nodes;
+}
+
+function restoreDemoEnglish() {
+  demoScriptNodes().forEach((node) => {
+    if (node.nodeValue !== node.__demoEn) node.nodeValue = node.__demoEn;
+  });
+  const preview = $('preview');
+  if (preview && demoActive()) {
+    const shown = state.text.slice(0, 900);
+    if (preview.textContent !== shown) preview.textContent = shown;
+  }
+}
+
+function unprotectDemoBrand(source, translated) {
+  const text = String(translated == null ? source : translated);
+  const expected = source.split(DEMO_TOKEN).length - 1;
+  const got = text.split(DEMO_TOKEN).length - 1;
+  // If the placeholder did not survive intact, keep the English line rather than
+  // show a placeholder or a translated brand.
+  const base = expected === got ? text : source;
+  return base.replaceAll(DEMO_TOKEN, DEMO_BRAND);
+}
+
+async function syncDemoScript() {
+  const gen = ++demoGen;
+  const lang = uiLang;
+  if (!demoActive() || lang === 'en') {
+    const wasTranslated = demoScriptNodes().some((node) => node.nodeValue !== node.__demoEn);
+    restoreDemoEnglish();
+    if (wasTranslated && $('reader').classList.contains('on')) {
+      buildScrollMap();
+      applyProgress(state.progress);
+    }
+    return;
+  }
+
+  const jobs = [];
+  demoScriptNodes().forEach((node) => {
+    const en = node.__demoEn;
+    if (node.nodeValue !== en) node.nodeValue = en;
+    if (!isDemoMarkerLine(en) && lettered(en)) jobs.push({ node, en });
+  });
+
+  const preview = $('preview');
+  let previewLines = null;
+  if (preview) {
+    const shown = state.text.slice(0, 900);
+    preview.textContent = shown;
+    previewLines = shown.split('\n');
+    previewLines.forEach((line, index) => {
+      if (!isDemoMarkerLine(line) && lettered(line)) jobs.push({ previewIndex: index, en: line });
+    });
+  }
+  if (!jobs.length) return;
+
+  const sources = jobs.map((job) => job.en.trim().replaceAll(DEMO_BRAND, DEMO_TOKEN));
+  let outcome;
+  try {
+    outcome = await translateAll(sources);
+  } catch (err) {
+    return;
+  }
+  if (gen !== demoGen || lang !== uiLang || !demoActive()) return;
+
+  let scriptChanged = false;
+  jobs.forEach((job, i) => {
+    const translated = unprotectDemoBrand(sources[i], outcome.texts[i]);
+    if (job.node) {
+      if (!job.node.isConnected) return;
+      job.node.nodeValue = applyCore(job.en, translated);
+      scriptChanged = true;
+    } else if (previewLines) {
+      previewLines[job.previewIndex] = applyCore(job.en, translated);
+    }
+  });
+  if (preview && previewLines) preview.textContent = previewLines.join('\n');
+
+  if (scriptChanged && $('reader').classList.contains('on')) {
+    buildScrollMap();
+    applyProgress(state.progress);
   }
 }
 
