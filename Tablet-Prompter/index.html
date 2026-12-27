@@ -21,7 +21,7 @@
       <p class="splash-name">Tablet-Prompter</p>
       <span class="splash-rule" aria-hidden="true"></span>
       <p class="splash-by">by JS</p>
-      <p class="version notranslate">version 2.7</p>
+      <p class="version notranslate">version 2.8</p>
     </div>
     <div id="setup" class="screen on">
       <header class="bar">
@@ -132,10 +132,20 @@
           </div>
           <button class="logo-btn times-btn" id="timesToggle" type="button" aria-pressed="false">Times</button>
           <div class="cue-times" id="cueTimes">
+            <div class="cue-times-track">
+              <div class="cue-times-group">
             <span class="t-section hidden"><span class="t-k"><span class="t-long">section = </span><span class="t-short">Sec </span></span><span class="section-val notranslate"></span></span>
             <span class="t-item"><span class="t-k"><span class="t-long">End time = </span><span class="t-short">End </span></span><time class="end-time notranslate"></time></span>
-            <span class="t-item"><span class="t-k"><span class="t-long">Remaining = </span><span class="t-short">Left </span></span><span id="remain">2:00</span></span>
+            <span class="t-item"><span class="t-k"><span class="t-long">Remaining = </span><span class="t-short">Left </span></span><span id="remain" class="remain-val">2:00</span></span>
             <span class="t-item"><span class="t-k"><span class="t-long">Current Time = </span><span class="t-short">Now </span></span><time class="wall-time">--:--</time></span>
+              </div>
+              <div class="cue-times-group cue-times-clone" aria-hidden="true">
+            <span class="t-section hidden"><span class="t-k"><span class="t-long">section = </span><span class="t-short">Sec </span></span><span class="section-val notranslate"></span></span>
+            <span class="t-item"><span class="t-k"><span class="t-long">End time = </span><span class="t-short">End </span></span><time class="end-time notranslate"></time></span>
+            <span class="t-item"><span class="t-k"><span class="t-long">Remaining = </span><span class="t-short">Left </span></span><span class="remain-val">2:00</span></span>
+            <span class="t-item"><span class="t-k"><span class="t-long">Current Time = </span><span class="t-short">Now </span></span><time class="wall-time">--:--</time></span>
+              </div>
+            </div>
           </div>
           <button class="logo-btn cue-help" type="button" aria-label="Help">Help</button>
         </div>
@@ -224,7 +234,7 @@
         <button class="btn sm" id="closeInfo" type="button">Close</button>
       </header>
       <div class="info-body">
-        <p class="version notranslate">version 2.7</p>
+        <p class="version notranslate">version 2.8</p>
         <section class="card">
           <p class="subtle">How to</p>
           <ol class="howto">

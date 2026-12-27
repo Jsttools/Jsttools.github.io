@@ -143,28 +143,51 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
   font-variant-numeric: tabular-nums; font-weight: 500; font-size: 1rem;
   pointer-events: none; white-space: nowrap; overflow: hidden;
 }
-/* v2.7: the clock and timers use the current cue text size (--cue-font) on one line across the top. */
+/* v2.7/v2.8: the clock and timers use the current cue text size (--cue-font) on one line across the top.
+   v2.8: when wider than the bar they auto-scroll (marquee) right-to-left in a seamless loop.
+   The bar starts at the right edge of the solid Times button, so scrolling text clips cleanly there. */
 .cue.times-on .cue-times {
-  display: flex;
-  position: absolute; top: 0; left: 0; right: 0; z-index: 6;
+  display: block;
+  position: absolute; top: 0; left: var(--times-btn-w, 3.2rem); right: 0; z-index: 6;
   height: auto;
   box-sizing: border-box;
-  padding: calc(env(safe-area-inset-top) + 0.1em) var(--edge-r) 0.12em calc(var(--edge) + var(--times-btn-w, 3.2rem) + 0.6em);
-  background: rgba(20, 17, 14, 0.8);
-  flex-direction: row; flex-wrap: nowrap; align-items: center;
-  justify-content: flex-end; overflow-x: auto; overflow-y: hidden;
-  scrollbar-width: none; -webkit-overflow-scrolling: touch; pointer-events: auto;
-  gap: 0 0.9em;
+  padding: calc(env(safe-area-inset-top) + 0.1em) var(--edge-r) 0.12em 0.6em;
+  background: var(--bg);
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
   font-size: var(--cue-font, 2rem); line-height: 1.15;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
-.cue.times-on .cue-times::-webkit-scrollbar { display: none; }
-.cue.times-on .cue-times > span { flex-shrink: 0; white-space: nowrap; }
+.cue-times-track {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  gap: 0 var(--marquee-gap, 3rem);
+  will-change: transform;
+}
+.cue-times-group {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
+  flex-shrink: 0; gap: 0 0.9em;
+}
+.cue-times-group > span { flex-shrink: 0; white-space: nowrap; }
+.cue-times-clone { display: none; }
+.cue.times-on .cue-times.times-marquee .cue-times-track {
+  width: max-content; justify-content: flex-start;
+  animation: cue-times-scroll var(--marquee-dur, 20s) linear infinite;
+}
+.cue.times-on .cue-times.times-marquee .cue-times-clone { display: flex; }
+@keyframes cue-times-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-1 * var(--marquee-shift, 0px))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cue.times-on .cue-times.times-marquee .cue-times-track { animation-duration: calc(var(--marquee-dur, 20s) * 1.5); }
+}
 .cue.times-on .cue-times .t-short { display: none; }
 .cue.times-on .cue-times .t-section { min-width: 0; }
 .cue.times-on .cue-times.times-compact .t-long { display: none; }
 .cue.times-on .cue-times.times-compact .t-short { display: inline; }
-.cue.times-on .cue-times.times-overflow { justify-content: flex-start; }
 /* Keep the script below the times bar so it is never hidden behind it. */
 .cue.times-on .scroller {
   position: absolute; left: 0; right: 0; bottom: 0;
@@ -175,9 +198,13 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
 .cue.times-on .cue-times .t-section { display: inline; }
 .cue.times-on .cue-times .t-section.hidden { display: none; }
 #timesToggle { position: relative; z-index: 7; pointer-events: auto; }
+/* v2.8: the Times button is fully solid so scrolling readouts never show through it. */
+.times-btn { opacity: 1; }
 .cue.times-on #timesToggle {
-  position: absolute; top: env(safe-area-inset-top); left: 0; height: calc(var(--times-h, 2rem) - env(safe-area-inset-top)); color: var(--brass);
-  padding: 0 0.35rem 0 var(--edge); background: rgb(20, 17, 14);
+  position: absolute; top: 0; left: 0; height: var(--times-h, 2rem); color: var(--brass);
+  padding: env(safe-area-inset-top) 0.35rem 0 var(--edge);
+  background: var(--bg); background-color: #14110e; opacity: 1;
+  z-index: 8;
 }
 .cue.times-on .cue-top { min-height: 0; }
 .cue.times-on .cue-chrome, .cue.times-on .cue-help { opacity: 0; pointer-events: none; }
@@ -282,13 +309,6 @@ textarea {
     gap: 0.05rem;
     pointer-events: none;
   }
-  .cue.times-on .cue-times {
-    flex-direction: row;
-    align-items: center;
-    gap: 0 0.7em;
-    justify-content: flex-end;
-  }
-  .cue.times-on .cue-times.times-overflow { justify-content: flex-start; }
   .cue-dock { gap: 0 0.15rem; flex-wrap: nowrap; }
   .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2.75rem; min-height: 2.75rem; }
   .dock-btn.type { font-size: 0.95rem; }
@@ -297,7 +317,7 @@ textarea {
   #fileChip { max-width: 22vw; }
 }
 @media (max-width: 480px) {
-  .cue.times-on .cue-times { gap: 0 0.55em; }
+  .cue-times-group { gap: 0 0.55em; }
 }
 @media (max-width: 420px) {
   .kicker { display: none; }

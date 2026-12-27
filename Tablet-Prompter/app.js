@@ -692,34 +692,56 @@ function scriptHtml(text) {
     .join('');
 }
 
-/* v2.7: clock and timers across the top match the current cue text size. */
+/* v2.8: clock and timers across the top match the current cue text size, and auto-scroll
+   horizontally in a seamless loop whenever they are wider than the bar. */
+const MARQUEE_SPEED = 55; // px per second
+const MARQUEE_GAP = 48; // 3rem between the group and its loop copy
+let marqueeShift = 0;
 function syncTimesBar() {
   const times = $('cueTimes');
   const cue = times && times.closest('.cue');
   if (!cue) return;
   cue.style.setProperty('--cue-font', `${state.font}px`);
-  if (!cue.classList.contains('times-on')) return;
+  if (!cue.classList.contains('times-on')) {
+    times.classList.remove('times-marquee');
+    return;
+  }
   const btn = $('timesToggle');
   if (btn) cue.style.setProperty('--times-btn-w', `${Math.ceil(btn.getBoundingClientRect().width)}px`);
-  // Prefer full labels; fall back to short labels, then horizontal scroll, so the bar stays one line.
-  const wasOverflow = times.classList.contains('times-overflow');
-  times.classList.remove('times-compact', 'times-overflow');
-  // Content wider than the bar spills off the left edge (flex-end), which scrollWidth does not report,
-  // so compare the items' own span against the space between the paddings.
-  const fits = () => {
+  const track = times.querySelector('.cue-times-track');
+  const group = times.querySelector('.cue-times-group:not(.cue-times-clone)');
+  // Prefer full labels; fall back to short labels if the full ones do not fit on one line.
+  times.classList.remove('times-compact');
+  const avail = () => {
     const cs = getComputedStyle(times);
-    const avail = times.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    const items = [...times.children].filter((el) => getComputedStyle(el).display !== 'none');
-    if (!items.length) return true;
-    const gap = parseFloat(cs.columnGap) || 0;
-    const need = items.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) + gap * (items.length - 1);
-    return need <= avail + 1;
+    return times.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   };
-  if (!fits()) times.classList.add('times-compact');
-  if (!fits()) times.classList.add('times-overflow');
-  else if (wasOverflow) times.scrollLeft = 0;
+  const groupW = () => (group ? group.getBoundingClientRect().width : 0);
+  if (groupW() > avail() + 1) times.classList.add('times-compact');
+  const need = groupW();
+  const overflow = need > avail() + 1;
+  if (overflow && track) {
+    const shift = Math.round((need + MARQUEE_GAP) * 100) / 100;
+    if (!times.classList.contains('times-marquee')) times.classList.add('times-marquee');
+    if (Math.abs(shift - marqueeShift) > 0.5) {
+      // Keep the loop position proportional so a resize does not jump the readouts.
+      const anim = track.getAnimations ? track.getAnimations()[0] : null;
+      const progress = anim && anim.effect && anim.effect.getComputedTiming ? anim.effect.getComputedTiming().progress : null;
+      marqueeShift = shift;
+      times.style.setProperty('--marquee-shift', `${shift}px`);
+      times.style.setProperty('--marquee-dur', `${Math.max(6, shift / MARQUEE_SPEED).toFixed(2)}s`);
+      if (anim && progress != null && anim.effect.updateTiming) {
+        const dur = anim.effect.getComputedTiming().duration;
+        if (typeof dur === 'number') anim.currentTime = progress * dur;
+      }
+    }
+  } else {
+    times.classList.remove('times-marquee');
+    marqueeShift = 0;
+  }
   const h = Math.ceil(times.getBoundingClientRect().height);
   if (h > 0) cue.style.setProperty('--times-h', `${h}px`);
+  if (btn && cue.classList.contains('times-on')) cue.style.setProperty('--times-btn-w', `${Math.ceil(btn.getBoundingClientRect().width)}px`);
 }
 
 function applyFont() {
@@ -771,19 +793,22 @@ function secondsLeft() {
 function paintEnds() {
   const label = currentSectionLabel();
   const end = endDate();
-  const section = document.querySelector('#reader .t-section');
-  const val = document.querySelector('#reader .section-val');
-  if (section && val) {
-    if (label) {
-      val.textContent = label;
-      section.classList.remove('hidden');
-    } else section.classList.add('hidden');
+  // Update the primary readouts and the marquee loop copy together.
+  const sections = document.querySelectorAll('#reader .t-section');
+  document.querySelectorAll('#reader .section-val').forEach((val) => {
+    if (label) val.textContent = label;
+  });
+  sections.forEach((section) => section.classList.toggle('hidden', !label));
+  const endText = end ? end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '--:--';
+  document.querySelectorAll('#reader .end-time').forEach((endTime) => {
+    endTime.textContent = endText;
+  });
+  if ($('reader').classList.contains('on')) {
+    const left = clock(secondsLeft());
+    document.querySelectorAll('#reader .remain-val').forEach((el) => {
+      el.textContent = left;
+    });
   }
-  const endTime = document.querySelector('#reader .end-time');
-  if (endTime) {
-    endTime.textContent = end ? end.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '--:--';
-  }
-  if ($('reader').classList.contains('on')) $('remain').textContent = clock(secondsLeft());
 }
 
 function layoutScript() {
