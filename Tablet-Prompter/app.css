@@ -143,33 +143,42 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(1.55rem, 4.
   font-variant-numeric: tabular-nums; font-weight: 500; font-size: 1rem;
   pointer-events: none; white-space: nowrap; overflow: hidden;
 }
+/* v2.7: the clock and timers use the current cue text size (--cue-font) on one line across the top. */
 .cue.times-on .cue-times {
   display: flex;
   position: absolute; top: 0; left: 0; right: 0; z-index: 6;
-  height: calc(2rem + env(safe-area-inset-top));
+  height: auto;
   box-sizing: border-box;
-  padding: env(safe-area-inset-top) var(--edge-r) 0 4.25rem;
+  padding: calc(env(safe-area-inset-top) + 0.1em) var(--edge-r) 0.12em calc(var(--edge) + var(--times-btn-w, 3.2rem) + 0.6em);
   background: rgba(20, 17, 14, 0.8);
   flex-direction: row; flex-wrap: nowrap; align-items: center;
-  justify-content: flex-end; overflow: hidden;
-  gap: 0 1.1em;
-  font-size: 0.85rem !important; line-height: 1;
+  justify-content: flex-end; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; pointer-events: auto;
+  gap: 0 0.9em;
+  font-size: var(--cue-font, 2rem); line-height: 1.15;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
+.cue.times-on .cue-times::-webkit-scrollbar { display: none; }
 .cue.times-on .cue-times > span { flex-shrink: 0; white-space: nowrap; }
 .cue.times-on .cue-times .t-short { display: none; }
-.cue.times-on .cue-times .t-section { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
-/* Keep the script below the slim times bar so it is never hidden behind it. */
+.cue.times-on .cue-times .t-section { min-width: 0; }
+.cue.times-on .cue-times.times-compact .t-long { display: none; }
+.cue.times-on .cue-times.times-compact .t-short { display: inline; }
+.cue.times-on .cue-times.times-overflow { justify-content: flex-start; }
+/* Keep the script below the times bar so it is never hidden behind it. */
 .cue.times-on .scroller {
   position: absolute; left: 0; right: 0; bottom: 0;
-  top: calc(2rem + env(safe-area-inset-top));
+  top: var(--times-h, 2rem);
   height: auto;
 }
 .cue.times-on .cue-times .t-k { display: inline; color: var(--brass); font-weight: 500; }
 .cue.times-on .cue-times .t-section { display: inline; }
 .cue.times-on .cue-times .t-section.hidden { display: none; }
 #timesToggle { position: relative; z-index: 7; pointer-events: auto; }
-.cue.times-on #timesToggle { position: absolute; top: env(safe-area-inset-top); left: var(--edge); height: 2rem; color: var(--brass); }
+.cue.times-on #timesToggle {
+  position: absolute; top: env(safe-area-inset-top); left: 0; height: calc(var(--times-h, 2rem) - env(safe-area-inset-top)); color: var(--brass);
+  padding: 0 0.35rem 0 var(--edge); background: rgb(20, 17, 14);
+}
 .cue.times-on .cue-top { min-height: 0; }
 .cue.times-on .cue-chrome, .cue.times-on .cue-help { opacity: 0; pointer-events: none; }
 .cue-help { flex-shrink: 0; }
@@ -276,11 +285,10 @@ textarea {
   .cue.times-on .cue-times {
     flex-direction: row;
     align-items: center;
-    gap: 0 0.8em;
-    padding-left: 4rem;
+    gap: 0 0.7em;
     justify-content: flex-end;
-    font-size: 0.78rem !important;
   }
+  .cue.times-on .cue-times.times-overflow { justify-content: flex-start; }
   .cue-dock { gap: 0 0.15rem; flex-wrap: nowrap; }
   .dock-btn { font-size: 0.58rem; letter-spacing: 0.06em; padding: 0 0.28rem; height: 2.75rem; min-height: 2.75rem; }
   .dock-btn.type { font-size: 0.95rem; }
@@ -289,13 +297,7 @@ textarea {
   #fileChip { max-width: 22vw; }
 }
 @media (max-width: 480px) {
-  .cue.times-on .cue-times {
-    gap: 0 0.6em;
-    padding-left: 3.6rem;
-    font-size: 0.72rem !important;
-  }
-  .cue.times-on .cue-times .t-long { display: none; }
-  .cue.times-on .cue-times .t-short { display: inline; }
+  .cue.times-on .cue-times { gap: 0 0.55em; }
 }
 @media (max-width: 420px) {
   .kicker { display: none; }

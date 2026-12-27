@@ -613,12 +613,22 @@ function wallText() {
   return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
+let timesSignature = '';
 function paintWall() {
   const text = wallText();
   document.querySelectorAll('.wall-time').forEach((time) => {
     time.textContent = text;
   });
   paintEnds();
+  // Re-fit the one-line bar when a readout changes width (e.g. 9:59 to 10:00, or a new section).
+  const times = $('cueTimes');
+  if (times) {
+    const sig = `${state.font}|${innerWidth}|${times.textContent}`;
+    if (sig !== timesSignature) {
+      timesSignature = sig;
+      syncTimesBar();
+    }
+  }
 }
 
 function show(which) {
@@ -682,8 +692,39 @@ function scriptHtml(text) {
     .join('');
 }
 
+/* v2.7: clock and timers across the top match the current cue text size. */
+function syncTimesBar() {
+  const times = $('cueTimes');
+  const cue = times && times.closest('.cue');
+  if (!cue) return;
+  cue.style.setProperty('--cue-font', `${state.font}px`);
+  if (!cue.classList.contains('times-on')) return;
+  const btn = $('timesToggle');
+  if (btn) cue.style.setProperty('--times-btn-w', `${Math.ceil(btn.getBoundingClientRect().width)}px`);
+  // Prefer full labels; fall back to short labels, then horizontal scroll, so the bar stays one line.
+  const wasOverflow = times.classList.contains('times-overflow');
+  times.classList.remove('times-compact', 'times-overflow');
+  // Content wider than the bar spills off the left edge (flex-end), which scrollWidth does not report,
+  // so compare the items' own span against the space between the paddings.
+  const fits = () => {
+    const cs = getComputedStyle(times);
+    const avail = times.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const items = [...times.children].filter((el) => getComputedStyle(el).display !== 'none');
+    if (!items.length) return true;
+    const gap = parseFloat(cs.columnGap) || 0;
+    const need = items.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) + gap * (items.length - 1);
+    return need <= avail + 1;
+  };
+  if (!fits()) times.classList.add('times-compact');
+  if (!fits()) times.classList.add('times-overflow');
+  else if (wasOverflow) times.scrollLeft = 0;
+  const h = Math.ceil(times.getBoundingClientRect().height);
+  if (h > 0) cue.style.setProperty('--times-h', `${h}px`);
+}
+
 function applyFont() {
   scriptEl.style.fontSize = `${state.font}px`;
+  syncTimesBar();
 }
 
 function markOffset() {
@@ -1309,10 +1350,14 @@ $('timesToggle').addEventListener('click', () => {
   state.wall = on;
   localStorage.setItem('lectern-wall', on ? '1' : '0');
   applyFont();
+  // The script area moves below (or back up from) the bar, so re-lay out to keep the reading mark aligned.
+  layoutScript();
+  applyProgress(state.progress);
 });
 $('closeInfo').addEventListener('click', () => $('infoPage').classList.add('hidden'));
 paintWall();
 setInterval(paintWall, 1000);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncTimesBar());
 
 let wakeLock = null;
 let wakePending = false;
