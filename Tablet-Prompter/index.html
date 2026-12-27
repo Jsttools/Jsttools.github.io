@@ -21,7 +21,7 @@
       <p class="splash-name">Tablet-Prompter</p>
       <span class="splash-rule" aria-hidden="true"></span>
       <p class="splash-by">by JS</p>
-      <p class="version notranslate">version 2.3</p>
+      <p class="version notranslate">version 2.6</p>
     </div>
     <div id="setup" class="screen on">
       <header class="bar">
@@ -58,12 +58,13 @@
                 <p class="subtle" id="kindLabel">Document</p>
                 <p id="fileName" class="notranslate" style="margin:0.3rem 0 0;font-weight:500;"></p>
               </div>
-              <div>
+              <div class="loaded-actions">
+                <button class="btn sm" id="expandBtn" type="button">Expand</button>
                 <button class="btn sm" id="replaceBtn" type="button">Replace</button>
                 <button class="btn sm ghost" id="clearBtn" type="button">Clear</button>
               </div>
             </div>
-            <p class="preview notranslate" id="preview"></p>
+            <textarea class="preview preview-editor notranslate" id="preview" translate="no" spellcheck="false" aria-label="Edit script"></textarea>
           </div>
           <div id="recentWrap" class="recent hidden">
             <p class="subtle">Last scripts</p>
@@ -204,6 +205,16 @@
         <button class="btn primary" id="gotIt" type="button" style="width:100%;margin-top:0.5rem;">Got it</button>
       </div>
     </div>
+    <div id="editorPage" class="editor-page hidden" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+      <header class="bar editor-bar">
+        <div class="editor-heading">
+          <p class="title" id="editorTitle">Edit script</p>
+          <p class="kicker notranslate" id="editorFile"></p>
+        </div>
+        <button class="btn primary sm" id="editorSave" type="button">Save</button>
+      </header>
+      <textarea id="fullEditor" class="full-editor notranslate" translate="no" spellcheck="false" aria-label="Edit script"></textarea>
+    </div>
     <div id="infoPage" class="info hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
       <header class="bar">
         <div>
@@ -213,7 +224,7 @@
         <button class="btn sm" id="closeInfo" type="button">Close</button>
       </header>
       <div class="info-body">
-        <p class="version notranslate">version 2.3</p>
+        <p class="version notranslate">version 2.6</p>
         <section class="card">
           <p class="subtle">How to</p>
           <ol class="howto">

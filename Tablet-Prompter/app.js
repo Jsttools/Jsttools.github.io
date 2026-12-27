@@ -394,9 +394,9 @@ function restoreDemoEnglish() {
     if (node.nodeValue !== node.__demoEn) node.nodeValue = node.__demoEn;
   });
   const preview = $('preview');
-  if (preview && demoActive()) {
-    const shown = state.text.slice(0, 900);
-    if (preview.textContent !== shown) preview.textContent = shown;
+  if (preview && demoActive() && document.activeElement !== preview) {
+    const shown = state.text;
+    if (preview.value !== shown) preview.value = shown;
   }
 }
 
@@ -432,9 +432,9 @@ async function syncDemoScript() {
 
   const preview = $('preview');
   let previewLines = null;
-  if (preview) {
-    const shown = state.text.slice(0, 900);
-    preview.textContent = shown;
+  if (preview && document.activeElement !== preview) {
+    const shown = state.text;
+    preview.value = shown;
     previewLines = shown.split('\n');
     previewLines.forEach((line, index) => {
       if (!isDemoMarkerLine(line) && lettered(line)) jobs.push({ previewIndex: index, en: line });
@@ -462,7 +462,7 @@ async function syncDemoScript() {
       previewLines[job.previewIndex] = applyCore(job.en, translated);
     }
   });
-  if (preview && previewLines) preview.textContent = previewLines.join('\n');
+  if (preview && previewLines && document.activeElement !== preview) preview.value = previewLines.join('\n');
 
   if (scriptChanged && $('reader').classList.contains('on')) {
     buildScrollMap();
@@ -562,7 +562,7 @@ function renderSetup() {
       ? `${state.words.toLocaleString()} words \u00b7 ${wpm} wpm`
       : 'Word count appears after a file is loaded.',
   );
-  const loaded = Boolean(state.text);
+  const loaded = Boolean(state.text) || Boolean(state.fileName);
   $('loaded').classList.toggle('hidden', !loaded);
   $('drop').classList.toggle('hidden', loaded);
   const recentWrap = $('recentWrap');
@@ -587,7 +587,8 @@ function renderSetup() {
   if (loaded) {
     $('fileName').textContent = state.fileName;
     setText($('kindLabel'), state.kind || 'Document');
-    $('preview').textContent = state.text.slice(0, 900);
+    const preview = $('preview');
+    if (preview.value !== state.text) preview.value = state.text;
   }
   const presets = $('presets');
   presets.innerHTML = '';
@@ -1132,6 +1133,95 @@ drop.addEventListener('drop', async (e) => {
   }
 });
 
+/* Script editing (v2.6).
+   The setup preview is an editable textarea, and Expand opens a full-screen
+   editor with Save at the top right. Edits update the word count, doctime
+   timing, stats and saved recent scripts straight away. An edited Demo Script
+   stops being kind 'Sample', so syncDemoScript no longer overwrites it. */
+function applyEditedText(raw) {
+  const text = String(raw == null ? '' : raw).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (text === state.text) return false;
+  const wasTimed = state.timed;
+  if (state.kind === 'Sample') state.kind = 'Edited';
+  state.text = text;
+  state.words = words(text);
+  const timing = cueTiming(text);
+  state.sectionLabels = timing.labels;
+  state.timed = timing.seconds != null && timing.seconds > 0;
+  if (state.timed) {
+    state.duration = clamp(Math.round(timing.seconds), MIN_DUR, MAX_DUR);
+  } else if (wasTimed) {
+    state.duration = durationForWords(state.words);
+  }
+  if (!state.timed) {
+    const braceEnd = latestBrace(text);
+    if (braceEnd > state.duration) state.duration = clamp(braceEnd, MIN_DUR, MAX_DUR);
+  }
+  save();
+  if (text.trim()) rememberScript();
+  renderSetup();
+  return true;
+}
+
+const previewEditor = $('preview');
+previewEditor.addEventListener('focus', () => {
+  // Edit the English source, not a translated view of the Demo Script.
+  if (demoActive() && previewEditor.value !== state.text) previewEditor.value = state.text;
+});
+previewEditor.addEventListener('input', () => {
+  applyEditedText(previewEditor.value);
+});
+previewEditor.addEventListener('blur', () => {
+  if (previewEditor.value !== state.text) previewEditor.value = state.text;
+  if (demoActive()) queueLocalize();
+});
+
+function editorOpen() {
+  return !$('editorPage').classList.contains('hidden');
+}
+
+function fitEditorToViewport() {
+  const page = $('editorPage');
+  const vv = window.visualViewport;
+  if (!editorOpen() || !vv) return;
+  page.style.height = `${Math.round(vv.height)}px`;
+  page.style.top = `${Math.round(vv.offsetTop)}px`;
+}
+
+function openEditor() {
+  if (!state.text && !state.fileName) return;
+  const full = $('fullEditor');
+  full.value = state.text;
+  $('editorFile').textContent = state.fileName || '';
+  $('editorPage').classList.remove('hidden');
+  document.body.classList.add('editing');
+  fitEditorToViewport();
+  full.focus({ preventScroll: true });
+  full.setSelectionRange(0, 0);
+  full.scrollTop = 0;
+}
+
+function saveEditor() {
+  if (!editorOpen()) return;
+  const value = $('fullEditor').value;
+  $('editorPage').classList.add('hidden');
+  $('editorPage').style.height = '';
+  $('editorPage').style.top = '';
+  document.body.classList.remove('editing');
+  applyEditedText(value);
+  const preview = $('preview');
+  if (preview.value !== state.text) preview.value = state.text;
+  renderSetup();
+  if (demoActive()) queueLocalize();
+}
+
+$('expandBtn').addEventListener('click', openEditor);
+$('editorSave').addEventListener('click', saveEditor);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitEditorToViewport);
+  window.visualViewport.addEventListener('scroll', fitEditorToViewport);
+}
+
 $('replaceBtn').addEventListener('click', () => $('file').click());
 $('clearBtn').addEventListener('click', () => {
   forgetScript();
@@ -1255,6 +1345,10 @@ document.addEventListener('pointerdown', holdWake);
 holdWake();
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && editorOpen()) {
+    saveEditor();
+    return;
+  }
   if (e.key === 'Escape' && !$('infoPage').classList.contains('hidden')) {
     $('infoPage').classList.add('hidden');
     return;
